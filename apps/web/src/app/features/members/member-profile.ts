@@ -1,5 +1,15 @@
-import type { OnChanges } from '@angular/core';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import type { ElementRef, OnChanges } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { toApiError } from '../../core/api/api-error';
@@ -54,12 +64,33 @@ import { ProfileApi } from '../../core/profile/profile.api';
               <p class="form-error" role="alert">{{ message }}</p>
             }
             @if (confirming()) {
-              <button type="button" class="button-danger" (click)="block(member)" [disabled]="busy()">
+              <button
+                type="button"
+                class="button-danger"
+                aria-describedby="block-help"
+                (click)="block(member)"
+                (keydown.escape)="cancelBlock()"
+                [disabled]="busy()"
+              >
                 Yes, block {{ member.displayName }}
               </button>
-              <button type="button" class="button-secondary" (click)="confirming.set(false)">Cancel</button>
+              <button
+                #cancelBlockButton
+                type="button"
+                class="button-secondary"
+                (click)="cancelBlock()"
+                (keydown.escape)="cancelBlock()"
+              >
+                Cancel
+              </button>
             } @else {
-              <button type="button" class="button-secondary" aria-describedby="block-help" (click)="confirming.set(true)">
+              <button
+                #startBlock
+                type="button"
+                class="button-secondary"
+                aria-describedby="block-help"
+                (click)="askToBlock()"
+              >
                 Block {{ member.displayName }}
               </button>
             }
@@ -72,6 +103,7 @@ import { ProfileApi } from '../../core/profile/profile.api';
 export class MemberProfile implements OnChanges {
   private readonly api = inject(ProfileApi);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
   protected readonly session = inject(SessionService);
 
   readonly id = input.required<string>();
@@ -83,8 +115,28 @@ export class MemberProfile implements OnChanges {
   protected readonly busy = signal(false);
   protected readonly isSelf = computed(() => this.session.me()?.id === this.profile()?.id);
 
+  private readonly startBlock = viewChild<ElementRef<HTMLButtonElement>>('startBlock');
+  private readonly cancelBlockButton = viewChild<ElementRef<HTMLButtonElement>>('cancelBlockButton');
+
   ngOnChanges(): void {
     void this.load();
+  }
+
+  /**
+   * The button that was pressed is replaced, so focus moves into the
+   * confirmation: onto Cancel, so a repeated or held Enter cannot block.
+   */
+  protected askToBlock(): void {
+    this.confirming.set(true);
+    afterNextRender(() => this.cancelBlockButton()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected cancelBlock(): void {
+    if (!this.confirming()) {
+      return;
+    }
+    this.confirming.set(false);
+    afterNextRender(() => this.startBlock()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected async block(member: Profile): Promise<void> {

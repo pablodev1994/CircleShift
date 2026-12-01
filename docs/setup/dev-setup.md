@@ -72,7 +72,9 @@ verified admin exists):
 
 ```bash
 dotnet run --project src/CircleShift.Api -- bootstrap-admin you@example.org
-``` What gets seeded, and the rules demo data follows, are in
+```
+
+What gets seeded, and the rules demo data follows, are in
 [demo profiles](../product/demo-profiles.md).
 
 ## Everyday commands
@@ -85,6 +87,7 @@ dotnet run --project src/CircleShift.Api -- bootstrap-admin you@example.org
 | Web lint | `pnpm web:lint` (root) |
 | Web unit tests | `pnpm web:test` (root; CI uses `test:ci` with headless Chrome) |
 | Web build | `pnpm web:build` (root) |
+| Browser (E2E) tests | `pnpm --filter @circleshift/web e2e` (root; needs the API running, see `apps/web/e2e/README.md`) |
 | Stop services | `docker compose down` (add `-v` to delete the database volume) |
 
 CI runs the same checks plus a clean-checkout smoke test that applies

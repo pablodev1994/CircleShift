@@ -145,6 +145,7 @@
       @if (blockError(); as error) {
         <p class="form-error" role="alert">{{ error }}</p>
       }
+      <p class="status" role="status">{{ blockStatus() }}</p>
       @if (blocks().length === 0) {
         <p>You have not blocked anyone.</p>
       } @else {

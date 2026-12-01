@@ -1,7 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
+import { focusElement } from '../../core/a11y/focus';
 import { toApiError } from '../../core/api/api-error';
 import { SessionService } from '../../core/auth/session.service';
 import { applyServerError, fieldMessage } from '../../core/forms/form-errors';
@@ -35,6 +46,8 @@ interface VisibilityOption {
 export class ProfileEditor {
   private readonly api = inject(ProfileApi);
   private readonly session = inject(SessionService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   /** `?welcome=1` right after joining. */
   readonly welcome = input<string>();
@@ -55,6 +68,7 @@ export class ProfileEditor {
   protected readonly attempt = signal(0);
   protected readonly blocks = signal<readonly BlockedMember[]>([]);
   protected readonly blockError = signal<string | null>(null);
+  protected readonly blockStatus = signal<string | null>(null);
   protected readonly isWelcome = computed(() => this.welcome() === '1');
   protected readonly message = fieldMessage;
 
@@ -117,9 +131,14 @@ export class ProfileEditor {
 
   protected async unblock(member: BlockedMember): Promise<void> {
     this.blockError.set(null);
+    this.blockStatus.set(null);
+    const index = this.blocks().findIndex((entry) => entry.memberId === member.memberId);
     try {
       await this.api.unblock(member.memberId);
       this.blocks.update((list) => list.filter((entry) => entry.memberId !== member.memberId));
+      this.blockStatus.set(`${member.displayName} is unblocked.`);
+      // The pressed button is gone: move to the next one, or to the heading.
+      afterNextRender(() => this.focusAfterUnblock(index), { injector: this.injector });
     } catch (error) {
       this.blockError.set(toApiError(error).message);
     }
@@ -149,6 +168,18 @@ export class ProfileEditor {
 
   private labelFor(visibility: Visibility): string {
     return this.visibilityOptions.find((option) => option.value === visibility)?.label ?? visibility;
+  }
+
+  private focusAfterUnblock(index: number): void {
+    const host = this.host.nativeElement;
+    const buttons = host.querySelectorAll<HTMLButtonElement>('.blocked li button');
+    const next = buttons.item(Math.min(index, buttons.length - 1)) as HTMLButtonElement | null;
+    const heading = host.querySelector<HTMLElement>('#blocked-title');
+    if (next) {
+      next.focus();
+    } else if (heading) {
+      focusElement(heading);
+    }
   }
 
   private focusFirstInvalid(): void {

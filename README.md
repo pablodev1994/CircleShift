@@ -92,6 +92,9 @@ flowchart LR
 - [Development setup](docs/setup/dev-setup.md): toolchains, local services, migrations, seed and checks
 - [Design tokens](docs/design/design-tokens.md): colors with measured contrast, spacing, type and focus rules
 - [Demo profiles and skill catalog](docs/product/demo-profiles.md): fictional adult demo members and the canonical skills
+- [ADR 0002](docs/adr/0002-account-lifecycle.md): account lifecycle — joining, sessions, roles over time and leaving
+- [Privacy controls](docs/security/privacy-controls.md): profile visibility, blocking and where the API enforces them
+- [Role matrix](docs/security/role-matrix.md): permissions per role and access per endpoint, checked by a test
 
 ## Getting started
 

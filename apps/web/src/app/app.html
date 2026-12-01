@@ -1,4 +1,4 @@
-<a class="skip-link" href="#main">Skip to content</a>
+<a class="skip-link" href="#main" (click)="skipToMain($event)">Skip to content</a>
 
 <header class="site-header">
   <a class="brand" routerLink="/">CircleShift</a>
@@ -40,7 +40,7 @@
   </div>
 </header>
 
-<main id="main" tabindex="-1">
+<main #main id="main" tabindex="-1">
   <router-outlet />
 </main>
 

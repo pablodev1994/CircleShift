@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
+import { focusWhenPresent } from '../../core/a11y/focus';
 import { toApiError } from '../../core/api/api-error';
 import { SessionService } from '../../core/auth/session.service';
 import type { DirectoryPage } from '../../core/profile/profile.api';
@@ -37,7 +38,8 @@ const PAGE_SIZE = 20;
       @if (error(); as message) {
         <p class="form-error" role="alert">{{ message }}</p>
       } @else if (page(); as result) {
-        <p role="status">{{ result.total }} {{ result.total === 1 ? 'member' : 'members' }} found</p>
+        <p id="directory-status" role="status" tabindex="-1">{{ result.total }} {{ result.total === 1 ? 'member' : 'members' }} found@if (pageCount() > 1) {, page {{ currentPage() }} of {{ pageCount() }}}
+        </p>
         <ul class="plain-list members">
           @for (member of result.items; track member.id) {
             <li>
@@ -90,6 +92,8 @@ export class MemberDirectory implements OnChanges {
     return page ? Math.max(1, Math.ceil(page.total / page.limit)) : 1;
   });
 
+  private focusResults = false;
+
   protected readonly form = inject(NonNullableFormBuilder).group({ q: '', language: '' });
 
   /** Runs whenever the query string changes (component input binding). */
@@ -103,7 +107,12 @@ export class MemberDirectory implements OnChanges {
     void this.router.navigate([], { queryParams: { q: q.trim() || null, language: language.trim() || null, offset: null } });
   }
 
+  /**
+   * The pager buttons are re-rendered with the new page, so focus moves to the
+   * result count, which also says where the reader is.
+   */
   protected go(offset: number): void {
+    this.focusResults = true;
     void this.router.navigate([], { queryParams: { offset: offset > 0 ? offset : null }, queryParamsHandling: 'merge' });
   }
 
@@ -122,6 +131,10 @@ export class MemberDirectory implements OnChanges {
       );
     } catch (error) {
       this.error.set(toApiError(error).message);
+    }
+    if (this.focusResults) {
+      this.focusResults = false;
+      void focusWhenPresent('#directory-status');
     }
   }
 }
