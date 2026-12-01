@@ -75,7 +75,7 @@ flowchart LR
 | Week | Focus | Status |
 |---|---|---|
 | Week 1 | **Community concept & Angular/.NET bootstrap** — Add community rules, personas, ADR 0001 and Angular app shell, bootstrap ASP.NET Core API with health route, EF Core and Compose | ✅ Done |
-| Week 2 | **Accounts, permissions & profile privacy** — Add member profiles, roles and authorization policies, add Angular onboarding, profile editor and visibility and block API | Planned |
+| Week 2 | **Accounts, permissions & profile privacy** — Add member profiles, roles and authorization policies, add Angular onboarding, profile editor and visibility and block API | ✅ Done |
 | Week 3 | **Offers, requests, availability & invitations** — Add skill catalog, offers, requests and Angular feed, add IANA availability windows, exchange states and slot suggestions, add Angular invitation panel and weekly availability editor | Planned |
 | Week 4 | **Session confirmation & time-credit ledger** — Add session confirmations and credit journal models, add idempotent time-credit settlement and wallet history | Planned |
 | Week 5 | **Semantic matching & explained ranking** — Add hard filters, keyword baseline and Angular match cards, add embedding provider adapter with mock fallback and re-embedding worker, add compare-match drawer and ranking feedback | Planned |
@@ -92,6 +92,9 @@ flowchart LR
 - [Development setup](docs/setup/dev-setup.md): toolchains, local services, migrations, seed and checks
 - [Design tokens](docs/design/design-tokens.md): colors with measured contrast, spacing, type and focus rules
 - [Demo profiles and skill catalog](docs/product/demo-profiles.md): fictional adult demo members and the canonical skills
+- [ADR 0002](docs/adr/0002-account-lifecycle.md): account lifecycle — joining, sessions, roles over time and leaving
+- [Privacy controls](docs/security/privacy-controls.md): profile visibility, blocking and where the API enforces them
+- [Role matrix](docs/security/role-matrix.md): permissions per role and access per endpoint, checked by a test
 
 ## Getting started
 
