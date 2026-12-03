@@ -232,6 +232,104 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CircleShift.Domain.Posts.Post", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("body");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<int>("SessionMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("session_minutes");
+
+                    b.Property<Guid>("SkillId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("skill_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_posts");
+
+                    b.HasIndex("AuthorId", "UpdatedAt")
+                        .HasDatabaseName("ix_posts_author_updated");
+
+                    b.HasIndex("PublishedAt", "Id")
+                        .IsDescending()
+                        .HasDatabaseName("ix_posts_published_feed")
+                        .HasFilter("status = 'published'");
+
+                    b.HasIndex("SkillId", "Kind")
+                        .HasDatabaseName("ix_posts_published_skill_kind")
+                        .HasFilter("status = 'published'");
+
+                    b.ToTable("posts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_posts_archived_at", "(status = 'archived') = (archived_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_posts_body_length", "char_length(body) <= 2000");
+
+                            t.HasCheckConstraint("ck_posts_kind", "kind IN ('offer', 'request')");
+
+                            t.HasCheckConstraint("ck_posts_published_at", "status = 'draft' OR status = 'archived' OR published_at IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_posts_session_minutes", "session_minutes BETWEEN 15 AND 180 AND session_minutes % 15 = 0");
+
+                            t.HasCheckConstraint("ck_posts_status", "status IN ('draft', 'published', 'archived')");
+
+                            t.HasCheckConstraint("ck_posts_title_length", "char_length(title) BETWEEN 5 AND 100");
+
+                            t.HasCheckConstraint("ck_posts_version", "version >= 1");
+                        });
+                });
+
             modelBuilder.Entity("CircleShift.Domain.Skills.Skill", b =>
                 {
                     b.Property<Guid>("Id")
@@ -316,6 +414,23 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         .HasForeignKey("VerifiedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_role_grants_verified_by");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Posts.Post", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_posts_author");
+
+                    b.HasOne("CircleShift.Domain.Skills.Skill", null)
+                        .WithMany()
+                        .HasForeignKey("SkillId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_posts_skill");
                 });
 #pragma warning restore 612, 618
         }

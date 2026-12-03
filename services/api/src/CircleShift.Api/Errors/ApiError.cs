@@ -28,6 +28,7 @@ public static class ApiErrors
     {
         _ when code.EndsWith(".not_found", StringComparison.Ordinal) => StatusCodes.Status404NotFound,
         "account.email_taken" or "role.already_open" or "role.already_verified" or "role.revoked" or "role.admin_exists" or "role.last_admin"
+            or "post.stale_version" or "post.invalid_transition" or "post.not_editable" or "post.profile_hidden" or "post.limit_reached"
             => StatusCodes.Status409Conflict,
         "role.self_verification" => StatusCodes.Status403Forbidden,
         _ => StatusCodes.Status422UnprocessableEntity,

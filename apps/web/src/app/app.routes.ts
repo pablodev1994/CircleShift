@@ -44,11 +44,25 @@ export const routes: Routes = [
   {
     path: 'board',
     title: 'Offers & requests · CircleShift',
-    loadComponent: placeholder,
-    data: {
-      heading: 'Offers & requests',
-      summary: 'Search skills members offer and request, and publish your own posts.',
-    },
+    loadComponent: () => import('./features/posts/post-board').then((m) => m.PostBoard),
+  },
+  {
+    path: 'board/new',
+    title: 'New post · CircleShift',
+    canActivate: [requireSignedIn],
+    loadComponent: () => import('./features/posts/post-editor').then((m) => m.PostEditor),
+  },
+  {
+    path: 'board/mine',
+    title: 'Your posts · CircleShift',
+    canActivate: [requireSignedIn],
+    loadComponent: () => import('./features/posts/my-posts').then((m) => m.MyPosts),
+  },
+  {
+    path: 'board/:id/edit',
+    title: 'Edit post · CircleShift',
+    canActivate: [requireSignedIn],
+    loadComponent: () => import('./features/posts/post-editor').then((m) => m.PostEditor),
   },
   {
     path: 'matches',

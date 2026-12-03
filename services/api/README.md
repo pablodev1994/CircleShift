@@ -85,6 +85,36 @@ from each slug or handle. See [demo profiles](../../docs/product/demo-profiles.m
   another member's id for writing. Search text matches literally (`%` and `_`
   are not wildcards).
 
+## Skill catalog and posts
+
+| Route | Who | Notes |
+|---|---|---|
+| `GET /api/v1/skills?category=` | anyone | The canonical catalog, grouped by category; unknown category is 422 `skills.category_invalid` |
+| `GET /api/v1/posts?kind=&category=&skill=&q=&cursor=&limit=` | anyone | Published posts, newest first; `limit` 1–50 (default 20); pass `nextCursor` back as `cursor` |
+| `GET /api/v1/posts/mine?status=&limit=&offset=` | member | Your posts in every status (or one), most recently changed first |
+| `GET /api/v1/posts/{id}` | anyone | Your own post in any status, or a published one you may see; otherwise 404 `post.not_found` |
+| `POST /api/v1/posts` | `posts.write` | `kind` `offer`/`request`, `skill` (catalog slug), `title` (5–100), `body` (≤2000), `sessionMinutes` (15–180, steps of 15), `publish` |
+| `PUT /api/v1/posts/{id}` | `posts.write` | Same fields plus the `version` you read |
+| `POST /api/v1/posts/{id}/publish` / `archive` | `posts.write` | Body `{ "version": n }` |
+
+- Lifecycle: draft → published → archived; a draft can be archived directly;
+  archived posts are final and cannot be edited. Wrong moves are 409
+  `post.invalid_transition`, edits to archived posts 409 `post.not_editable`.
+- Every change sends the version it was based on. A different version, or a
+  parallel write that landed first (EF concurrency token on `posts.version`),
+  is 409 `post.stale_version` and changes nothing.
+- Publishing shows your display name, so it needs a profile that is not
+  `hidden` (409 `post.profile_hidden`). The board follows the author's profile
+  visibility and blocks the same way the directory does: visitors see posts by
+  `public` authors, members also see `members` authors, and a block hides
+  posts both ways. Hiding your profile later takes your posts off the board.
+- Someone else's post answers 404 for reads you may not see and for every
+  write, so drafts and ownership do not leak.
+- At most 50 drafts and published posts per member (409 `post.limit_reached`).
+- The feed is keyset-paged on `(published_at, id)` with the partial index
+  `ix_posts_published_feed`, so new posts never shift later pages. Search text
+  matches title and description literally (`%` and `_` are not wildcards).
+
 ## Health routes
 
 | Route | Checks | Status codes |
