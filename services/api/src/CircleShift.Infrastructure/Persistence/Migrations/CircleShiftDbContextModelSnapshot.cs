@@ -72,6 +72,203 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CircleShift.Domain.Availability.AvailabilityWindow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<short>("Day")
+                        .HasColumnType("smallint")
+                        .HasColumnName("iso_day");
+
+                    b.Property<int>("EndMinute")
+                        .HasColumnType("integer")
+                        .HasColumnName("end_minute");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<int>("StartMinute")
+                        .HasColumnType("integer")
+                        .HasColumnName("start_minute");
+
+                    b.Property<string>("TimeZoneId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("time_zone_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_availability_windows");
+
+                    b.HasIndex("MemberId", "Day", "StartMinute")
+                        .IsUnique()
+                        .HasDatabaseName("ux_availability_windows_member_day_start");
+
+                    b.ToTable("availability_windows", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_availability_windows_iso_day", "iso_day BETWEEN 1 AND 7");
+
+                            t.HasCheckConstraint("ck_availability_windows_minutes", "start_minute >= 0 AND end_minute <= 1440 AND start_minute < end_minute AND start_minute % 15 = 0 AND end_minute % 15 = 0");
+                        });
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Exchanges.Exchange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("message");
+
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("post_id");
+
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("provider_id");
+
+                    b.Property<Guid>("RecipientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recipient_id");
+
+                    b.Property<Guid>("RequesterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requester_id");
+
+                    b.Property<DateTimeOffset?>("RespondedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("responded_at");
+
+                    b.Property<int>("SessionMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("session_minutes");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_exchanges");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("ix_exchanges_proposed_expires_at")
+                        .HasFilter("status = 'proposed'");
+
+                    b.HasIndex("PostId", "RequesterId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_exchanges_open_per_post_requester")
+                        .HasFilter("status IN ('proposed', 'accepted')");
+
+                    b.HasIndex("RecipientId", "UpdatedAt")
+                        .HasDatabaseName("ix_exchanges_recipient_updated");
+
+                    b.HasIndex("RequesterId", "UpdatedAt")
+                        .HasDatabaseName("ix_exchanges_requester_updated");
+
+                    b.ToTable("exchanges", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_exchanges_expires_after_created", "expires_at > created_at");
+
+                            t.HasCheckConstraint("ck_exchanges_message_length", "char_length(message) <= 500");
+
+                            t.HasCheckConstraint("ck_exchanges_not_self", "requester_id <> recipient_id");
+
+                            t.HasCheckConstraint("ck_exchanges_provider", "provider_id = requester_id OR provider_id = recipient_id");
+
+                            t.HasCheckConstraint("ck_exchanges_responded_at", "status NOT IN ('accepted', 'declined') OR responded_at IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_exchanges_session_minutes", "session_minutes BETWEEN 15 AND 180");
+
+                            t.HasCheckConstraint("ck_exchanges_status", "status IN ('proposed', 'accepted', 'declined', 'expired', 'cancelled')");
+
+                            t.HasCheckConstraint("ck_exchanges_version", "version >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Exchanges.ExchangeEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<Guid>("ExchangeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exchange_id");
+
+                    b.Property<string>("FromStatus")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("from_status");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("ToStatus")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("to_status");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_exchange_events");
+
+                    b.HasIndex("ExchangeId", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("ux_exchange_events_exchange_version");
+
+                    b.ToTable("exchange_events", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_exchange_events_first", "(version = 1) = (from_status IS NULL)");
+
+                            t.HasCheckConstraint("ck_exchange_events_from_status", "from_status IS NULL OR from_status IN ('proposed', 'accepted', 'declined', 'expired', 'cancelled')");
+
+                            t.HasCheckConstraint("ck_exchange_events_reason_length", "char_length(reason) <= 300");
+
+                            t.HasCheckConstraint("ck_exchange_events_to_status", "to_status IN ('proposed', 'accepted', 'declined', 'expired', 'cancelled')");
+                        });
+                });
+
             modelBuilder.Entity("CircleShift.Domain.Members.Member", b =>
                 {
                     b.Property<Guid>("Id")
@@ -375,6 +572,50 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_member_accounts_members");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Availability.AvailabilityWindow", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_availability_windows_member");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Exchanges.Exchange", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Posts.Post", null)
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_exchanges_post");
+
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_exchanges_recipient");
+
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("RequesterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_exchanges_requester");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Exchanges.ExchangeEvent", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Exchanges.Exchange", null)
+                        .WithMany()
+                        .HasForeignKey("ExchangeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_exchange_events_exchange");
                 });
 
             modelBuilder.Entity("CircleShift.Domain.Members.MemberBlock", b =>
