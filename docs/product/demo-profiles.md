@@ -39,6 +39,12 @@ admin) as a verified seed grant. Every demo profile starts **hidden**, like a
 new member's. Profile details, offers and requests are added to the seed as
 those features are built.
 
+Laura, Tomás, Marisol and Jonas also get a weekly availability (only if they
+have none yet), chosen so the suggested slots between Laura and Tomás move
+when Europe changes its clocks and Marisol and Jonas never overlap. The
+windows and the conversions are in the
+[scheduling walkthrough](../exchanges/scheduling-walkthrough.md).
+
 Sign-in accounts (`<handle>@demo.circleshift.example`, a reserved example
 domain) are created only when `CIRCLESHIFT_DEMO_PASSWORD` is set when the seed
 runs; all demo accounts share that password. It must be 12–128 characters and

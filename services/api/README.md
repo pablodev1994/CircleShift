@@ -29,7 +29,7 @@ dotnet run --project src/CircleShift.Api   # http://localhost:5080
 
 ```bash
 dotnet run --project src/CircleShift.Api -- seed                  # canonical skill catalog
-dotnet run --project src/CircleShift.Api -- seed --demo-members   # plus fictional demo members and persona roles (Development only)
+dotnet run --project src/CircleShift.Api -- seed --demo-members   # plus fictional demo members, persona roles and demo weekly availability (Development only)
 dotnet run --project src/CircleShift.Api -- bootstrap-admin <email> # first admin; refused once one exists
 ```
 

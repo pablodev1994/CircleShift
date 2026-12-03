@@ -76,11 +76,20 @@ export const routes: Routes = [
   {
     path: 'exchanges',
     title: 'Exchanges · CircleShift',
-    loadComponent: placeholder,
-    data: {
-      heading: 'Exchanges',
-      summary: 'Invitations, scheduled sessions and completion confirmations.',
-    },
+    canActivate: [requireSignedIn],
+    loadComponent: () => import('./features/exchanges/exchange-list').then((m) => m.ExchangeList),
+  },
+  {
+    path: 'exchanges/:id',
+    title: 'Exchange · CircleShift',
+    canActivate: [requireSignedIn],
+    loadComponent: () => import('./features/exchanges/exchange-detail').then((m) => m.ExchangeDetail),
+  },
+  {
+    path: 'availability',
+    title: 'Weekly availability · CircleShift',
+    canActivate: [requireSignedIn],
+    loadComponent: () => import('./features/exchanges/availability-editor').then((m) => m.AvailabilityEditor),
   },
   {
     path: 'wallet',

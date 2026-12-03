@@ -1,5 +1,6 @@
 using CircleShift.Application.Abstractions;
 using CircleShift.Domain.Accounts;
+using CircleShift.Domain.Availability;
 using CircleShift.Domain.Members;
 using CircleShift.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
@@ -14,7 +15,8 @@ namespace CircleShift.Infrastructure.Seeding;
 /// and a catalog slug owned by a different id stops the run instead of
 /// creating a second skill with the same meaning. Demo members get their
 /// persona roles as verified seed grants, and sign-in accounts only when a
-/// demo password is supplied (it is never stored in the repository).
+/// demo password is supplied (it is never stored in the repository). A few
+/// demo members also get a weekly availability, unless they already have one.
 /// </summary>
 public sealed class DemoDataSeeder(
     CircleShiftDbContext db,
@@ -56,6 +58,7 @@ public sealed class DemoDataSeeder(
         var membersAdded = 0;
         var rolesAdded = 0;
         var accountsAdded = 0;
+        var availabilityAdded = 0;
         if (includeDemoMembers)
         {
             var demoIds = DemoMembers.All.Select(member => member.Id).ToList();
@@ -72,6 +75,7 @@ public sealed class DemoDataSeeder(
             }
 
             rolesAdded = await AddDemoRolesAsync(cancellationToken);
+            availabilityAdded = await AddDemoAvailabilityAsync(cancellationToken);
             if (demoPassword is not null)
             {
                 accountsAdded = await AddDemoAccountsAsync(demoPassword, cancellationToken);
@@ -81,14 +85,15 @@ public sealed class DemoDataSeeder(
         await db.SaveChangesAsync(cancellationToken);
 
         logger.LogInformation(
-            "Seed finished: {SkillsAdded} skills added ({SkillTotal} in catalog), {MembersAdded} demo members, {RolesAdded} demo roles, {AccountsAdded} demo accounts added",
+            "Seed finished: {SkillsAdded} skills added ({SkillTotal} in catalog), {MembersAdded} demo members, {RolesAdded} demo roles, {AccountsAdded} demo accounts, {AvailabilityAdded} demo weekly availabilities added",
             skillsAdded,
             SkillCatalog.Entries.Count,
             membersAdded,
             rolesAdded,
-            accountsAdded);
+            accountsAdded,
+            availabilityAdded);
 
-        return new SeedResult(skillsAdded, membersAdded, rolesAdded, accountsAdded);
+        return new SeedResult(skillsAdded, membersAdded, rolesAdded, accountsAdded, availabilityAdded);
     }
 
     private async Task<int> AddDemoRolesAsync(CancellationToken cancellationToken)
@@ -105,6 +110,34 @@ public sealed class DemoDataSeeder(
         foreach (var member in withRoles.Where(member => !open.Any(grant => grant.MemberId == member.Id && grant.Role == member.Role)))
         {
             db.RoleGrants.Add(RoleGrant.SystemGranted(member.RoleGrantId, member.Id, member.Role!.Value, clock.UtcNow));
+            added++;
+        }
+
+        return added;
+    }
+
+    /// <summary>Gives the demo weeks to members who have no availability yet; a week someone edited is left alone.</summary>
+    private async Task<int> AddDemoAvailabilityAsync(CancellationToken cancellationToken)
+    {
+        var members = DemoMembers.All.ToDictionary(member => member.Handle, StringComparer.Ordinal);
+        var memberIds = DemoAvailability.All.Select(week => members[week.Handle].Id).ToList();
+        var withWindows = await db.AvailabilityWindows
+            .AsNoTracking()
+            .Where(window => memberIds.Contains(window.MemberId))
+            .Select(window => window.MemberId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        var added = 0;
+        foreach (var week in DemoAvailability.All)
+        {
+            var member = members[week.Handle];
+            if (withWindows.Contains(member.Id))
+            {
+                continue;
+            }
+
+            db.AvailabilityWindows.AddRange(AvailabilityWindow.WeeklySet(member.Id, member.TimeZoneId, week.Windows));
             added++;
         }
 
@@ -131,6 +164,6 @@ public sealed class DemoDataSeeder(
     }
 }
 
-public sealed record SeedResult(int SkillsAdded, int MembersAdded, int RolesAdded = 0, int AccountsAdded = 0);
+public sealed record SeedResult(int SkillsAdded, int MembersAdded, int RolesAdded = 0, int AccountsAdded = 0, int AvailabilityAdded = 0);
 
 public sealed class SeedConflictException(string message) : Exception(message);

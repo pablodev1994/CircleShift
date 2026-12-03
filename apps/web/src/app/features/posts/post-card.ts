@@ -1,13 +1,15 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { SessionService } from '../../core/auth/session.service';
 import type { Post } from '../../core/posts/posts.api';
 import { CATEGORY_LABELS, KIND_LABELS, formatMinutes } from '../../core/posts/post-rules';
+import { InvitePanel } from '../exchanges/invite-panel';
 
-/** One offer or request on the board. */
+/** One offer or request on the board; signed-in members can invite the author from it. */
 @Component({
   selector: 'cs-post-card',
-  imports: [RouterLink],
+  imports: [InvitePanel, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let item = post();
@@ -24,11 +26,23 @@ import { CATEGORY_LABELS, KIND_LABELS, formatMinutes } from '../../core/posts/po
       <p class="field-hint">
         By <a [routerLink]="['/members', item.author.id]">{{ item.author.displayName }}</a>
       </p>
+      @if (canInvite()) {
+        <cs-invite-panel [post]="item" />
+      }
     </article>
   `,
 })
 export class PostCard {
+  private readonly session = inject(SessionService);
+
   readonly post = input.required<Post>();
+
+  /** Only for someone else's published post; the API checks visibility, blocks and limits. */
+  protected readonly canInvite = computed(() => {
+    const me = this.session.me();
+    const post = this.post();
+    return me !== null && post.status === 'published' && post.author.id !== me.id;
+  });
 
   protected readonly kindLabels = KIND_LABELS;
   protected readonly categoryLabels = CATEGORY_LABELS;

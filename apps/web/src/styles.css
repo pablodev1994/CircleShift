@@ -425,3 +425,73 @@ fieldset.field {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cs-color-primary);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.week {
+  border: 1px solid var(--cs-color-border);
+  border-radius: var(--cs-radius);
+  padding: var(--cs-space);
+}
+
+.week-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem var(--cs-space);
+}
+
+.week-row .field {
+  margin: 0;
+}
+
+.week-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.invite-panel {
+  margin-top: 0.5rem;
+}
+
+.exchange-status {
+  font-weight: 600;
+}
+
+/* Wide tables scroll inside their own box on narrow screens instead of widening the page. */
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.slots {
+  border-collapse: collapse;
+  min-width: 36rem;
+}
+
+.slots th,
+.slots td {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--cs-color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.clock-change {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--cs-color-accent);
+  font-weight: 600;
+}
+
+.history {
+  padding-left: 1.25rem;
+}
