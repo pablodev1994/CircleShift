@@ -29,7 +29,7 @@ dotnet run --project src/CircleShift.Api   # http://localhost:5080
 
 ```bash
 dotnet run --project src/CircleShift.Api -- seed                  # canonical skill catalog
-dotnet run --project src/CircleShift.Api -- seed --demo-members   # plus fictional demo members and persona roles (Development only)
+dotnet run --project src/CircleShift.Api -- seed --demo-members   # plus fictional demo members, persona roles and demo weekly availability (Development only)
 dotnet run --project src/CircleShift.Api -- bootstrap-admin <email> # first admin; refused once one exists
 ```
 
@@ -84,6 +84,74 @@ from each slug or handle. See [demo profiles](../../docs/product/demo-profiles.m
 - Profiles are only edited through `members/me`; there is no route that takes
   another member's id for writing. Search text matches literally (`%` and `_`
   are not wildcards).
+
+## Skill catalog and posts
+
+| Route | Who | Notes |
+|---|---|---|
+| `GET /api/v1/skills?category=` | anyone | The canonical catalog, grouped by category; unknown category is 422 `skills.category_invalid` |
+| `GET /api/v1/posts?kind=&category=&skill=&q=&cursor=&limit=` | anyone | Published posts, newest first; `limit` 1–50 (default 20); pass `nextCursor` back as `cursor` |
+| `GET /api/v1/posts/mine?status=&limit=&offset=` | member | Your posts in every status (or one), most recently changed first |
+| `GET /api/v1/posts/{id}` | anyone | Your own post in any status, or a published one you may see; otherwise 404 `post.not_found` |
+| `POST /api/v1/posts` | `posts.write` | `kind` `offer`/`request`, `skill` (catalog slug), `title` (5–100), `body` (≤2000), `sessionMinutes` (15–180, steps of 15), `publish` |
+| `PUT /api/v1/posts/{id}` | `posts.write` | Same fields plus the `version` you read |
+| `POST /api/v1/posts/{id}/publish` / `archive` | `posts.write` | Body `{ "version": n }` |
+
+- Lifecycle: draft → published → archived; a draft can be archived directly;
+  archived posts are final and cannot be edited. Wrong moves are 409
+  `post.invalid_transition`, edits to archived posts 409 `post.not_editable`.
+- Every change sends the version it was based on. A different version, or a
+  parallel write that landed first (EF concurrency token on `posts.version`),
+  is 409 `post.stale_version` and changes nothing.
+- Publishing shows your display name, so it needs a profile that is not
+  `hidden` (409 `post.profile_hidden`). The board follows the author's profile
+  visibility and blocks the same way the directory does: visitors see posts by
+  `public` authors, members also see `members` authors, and a block hides
+  posts both ways. Hiding your profile later takes your posts off the board.
+- Someone else's post answers 404 for reads you may not see and for every
+  write, so drafts and ownership do not leak.
+- At most 50 drafts and published posts per member (409 `post.limit_reached`).
+- The feed is keyset-paged on `(published_at, id)` with the partial index
+  `ix_posts_published_feed`, so new posts never shift later pages. Search text
+  matches title and description literally (`%` and `_` are not wildcards).
+
+## Availability and exchanges
+
+| Route | Who | Notes |
+|---|---|---|
+| `GET /api/v1/members/me/availability` | member | Your weekly windows and their IANA zone (your profile zone until you save a week) |
+| `PUT /api/v1/members/me/availability` | `exchanges.participate` | Replaces the whole week: `timeZoneId` + `windows[]` of `{ day, start, end }` (`monday`…`sunday`, `HH:mm` in 15-minute steps, `end` up to `24:00`, at most 28 windows, no overlaps on one day) |
+| `POST /api/v1/exchanges` | `exchanges.participate` | `{ postId, message? }` (message ≤500) — invites the author of a published post |
+| `GET /api/v1/exchanges?role=sent\|received&status=&limit=&offset=` | member | Your exchanges, most recently changed first |
+| `GET /api/v1/exchanges/{id}` / `…/events` | participants | The exchange, and its audit trail oldest first |
+| `POST /api/v1/exchanges/{id}/accept` | the invited member | `{ version }` |
+| `POST /api/v1/exchanges/{id}/decline` | the invited member | `{ version, reason? }` (reason ≤300, one line) |
+| `POST /api/v1/exchanges/{id}/cancel` | requester while proposed, either side once accepted | `{ version, reason? }` |
+| `GET /api/v1/exchanges/{id}/slot-suggestions?days=&limit=` | participants | Tentative slots in the overlap of both weeks; `days` 1–28 (default 14), `limit` 1–20 (default 10) |
+
+- States so far: `proposed` → `accepted` / `declined` / `expired` /
+  `cancelled`, and `accepted` → `cancelled`. Unanswered invitations expire 7
+  days after they were sent; the expiry is written (with no actor) the next
+  time either participant reads or acts on them, and a late answer gets 409
+  `exchange.expired`.
+- Every step checks `version` (EF concurrency token plus a unique
+  `(exchange_id, version)` on `exchange_events`): a stale or losing parallel
+  step is 409 `exchange.stale_version`; a wrong move is 409
+  `exchange.invalid_transition`. `exchange_events` rows cannot be updated (a
+  trigger rejects it).
+- Non-participants get 404 `exchange.not_found` on every route. Inviting needs
+  a visible profile (409 `exchange.profile_hidden`), a published post by
+  someone else that you may see with no block either way (404
+  `exchange.post_not_found`, 422 `exchange.own_post`), and at most one open
+  invitation per post (409 `exchange.already_open`, also a partial unique
+  index) and 20 unanswered ones in total (409 `exchange.limit_reached`). A
+  block placed later stops acceptance (409 `exchange.unavailable`).
+- Slot suggestions start at least 12 hours ahead on UTC quarter hours, fill at
+  most three slots per shared stretch so they spread over several days, and
+  give each slot in UTC and in both participants' zones. `clockChange` marks
+  slots touched by a daylight-saving change. Weekly windows stay private; only
+  the suggested slots are shared. See
+  [exchange lifecycle](../../docs/domain/exchange-lifecycle.md) for the DST rules.
 
 ## Health routes
 

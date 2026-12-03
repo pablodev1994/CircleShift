@@ -68,7 +68,8 @@ if (args is ["seed", .. var seedOptions])
             .SeedAsync(includeDemoMembers, string.IsNullOrEmpty(demoPassword) ? null : demoPassword);
         Console.WriteLine(
             $"Skills added: {result.SkillsAdded}; demo members added: {result.MembersAdded}; " +
-            $"demo roles added: {result.RolesAdded}; demo accounts added: {result.AccountsAdded}");
+            $"demo roles added: {result.RolesAdded}; demo accounts added: {result.AccountsAdded}; " +
+            $"demo weekly availabilities added: {result.AvailabilityAdded}");
         if (includeDemoMembers && string.IsNullOrEmpty(demoPassword))
         {
             Console.WriteLine("CIRCLESHIFT_DEMO_PASSWORD is not set, so demo members have no sign-in accounts.");

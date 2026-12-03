@@ -359,3 +359,139 @@ fieldset.field {
   padding-top: 1rem;
   border-top: 1px solid var(--cs-color-border);
 }
+
+.field select {
+  padding: 0.5rem 0.625rem;
+  font: inherit;
+  color: var(--cs-color-text);
+  background: var(--cs-color-surface);
+  border: 1px solid var(--cs-color-muted);
+  border-radius: var(--cs-radius);
+}
+
+.board-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cs-space);
+}
+
+.status-filter a[aria-current='page'] {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.posts li {
+  display: block;
+}
+
+.post-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.post-title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.post-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--cs-color-muted);
+}
+
+/* White on primary and on accent both measure above 4.5:1. */
+.post-kind {
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--cs-radius);
+  background: var(--cs-color-primary);
+  color: var(--cs-color-primary-contrast);
+  font-weight: 600;
+}
+
+.post-kind-request {
+  background: var(--cs-color-accent);
+}
+
+.post-body {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cs-color-primary);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.week {
+  border: 1px solid var(--cs-color-border);
+  border-radius: var(--cs-radius);
+  padding: var(--cs-space);
+}
+
+.week-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem var(--cs-space);
+}
+
+.week-row .field {
+  margin: 0;
+}
+
+.week-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.invite-panel {
+  margin-top: 0.5rem;
+}
+
+.exchange-status {
+  font-weight: 600;
+}
+
+/* Wide tables scroll inside their own box on narrow screens instead of widening the page. */
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.slots {
+  border-collapse: collapse;
+  min-width: 36rem;
+}
+
+.slots th,
+.slots td {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--cs-color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.clock-change {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--cs-color-accent);
+  font-weight: 600;
+}
+
+.history {
+  padding-left: 1.25rem;
+}

@@ -9,9 +9,17 @@ Playwright tests for onboarding, profile privacy and keyboard use:
 - `hidden-profile.spec.ts`: hidden and members-only profiles stay out of the
   directory and answer like a missing profile, and blocking (done with the
   keyboard) hides both members from each other until unblocked.
+- `exchanges.spec.ts`: two members in Madrid and Bogotá save weekly
+  availability, one invites the other from the board, both see the suggested
+  slots in their own time (six hours apart), a second invitation is refused,
+  the invitation is accepted, a stale tab gets the 409 and reloads, and the
+  cancellation reason shows in the history; plus overlap checks in the week
+  editor.
 
-Each test registers its own members with unique names, so the tests need a
-migrated database but no seed, and can be rerun against the same database.
+Each test registers its own members with unique names, so the tests can be
+rerun against the same database. They need a migrated database; the exchange
+test also needs the skill catalog (`dotnet run -- seed`, no demo members
+required).
 
 ## Running
 

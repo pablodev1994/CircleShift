@@ -48,8 +48,8 @@ applies to sessions that are already signed in. The client never sends roles.
 <!-- role-matrix:end -->
 
 A member with several roles has the union of their permissions. Permissions
-without an endpoint yet (posts, exchanges, wallet, circles, moderation,
-catalog, policies) are defined now so later features only add
+without an endpoint yet (wallet, circles, moderation, catalog,
+policies) are defined now so later features only add
 `[Authorize(Policy = ...)]`.
 
 ## Endpoint access
@@ -79,13 +79,33 @@ gets it, so a forgotten attribute fails closed.
 | POST | `/api/v1/admin/members/{memberId}/role-grants` | `roles.manage` |
 | POST | `/api/v1/admin/role-grants/{grantId}/verify` | `roles.manage` |
 | POST | `/api/v1/admin/role-grants/{grantId}/revoke` | `roles.manage` |
+| GET | `/api/v1/skills` | anyone |
+| GET | `/api/v1/posts` | anyone |
+| GET | `/api/v1/posts/mine` | signed-in adult |
+| GET | `/api/v1/posts/{postId}` | anyone |
+| POST | `/api/v1/posts` | `posts.write` |
+| PUT | `/api/v1/posts/{postId}` | `posts.write` |
+| POST | `/api/v1/posts/{postId}/publish` | `posts.write` |
+| POST | `/api/v1/posts/{postId}/archive` | `posts.write` |
+| GET | `/api/v1/members/me/availability` | signed-in adult |
+| PUT | `/api/v1/members/me/availability` | `exchanges.participate` |
+| GET | `/api/v1/exchanges` | signed-in adult |
+| GET | `/api/v1/exchanges/{exchangeId}` | signed-in adult |
+| POST | `/api/v1/exchanges` | `exchanges.participate` |
+| POST | `/api/v1/exchanges/{exchangeId}/accept` | `exchanges.participate` |
+| POST | `/api/v1/exchanges/{exchangeId}/decline` | `exchanges.participate` |
+| POST | `/api/v1/exchanges/{exchangeId}/cancel` | `exchanges.participate` |
+| GET | `/api/v1/exchanges/{exchangeId}/events` | signed-in adult |
+| GET | `/api/v1/exchanges/{exchangeId}/slot-suggestions` | signed-in adult |
 | GET | `/health/live` | anyone |
 | GET | `/health/ready` | anyone |
 <!-- endpoint-access:end -->
 
 "Anyone" routes still apply their own rules: the directory and profile routes
 only return what the caller may see ([privacy controls](privacy-controls.md)),
-and register/sign-in are rate limited per IP.
+the board and single posts follow the author's profile visibility and blocks,
+and register/sign-in are rate limited per IP. Exchanges are visible to their
+two participants only, and availability only to its owner.
 
 ## Responses when access is refused
 
@@ -95,6 +115,10 @@ and register/sign-in are rate limited per IP.
 | Signed in but missing the permission | 403 | `auth.forbidden` |
 | Unsafe method without a valid `X-XSRF-TOKEN` header | 400 | `auth.csrf_invalid` |
 | A profile the caller may not see | 404 | `profile.not_found` |
+| Someone else's post, or one the caller may not see | 404 | `post.not_found` |
+| An exchange the caller does not take part in | 404 | `exchange.not_found` |
+| Inviting to a post that is not published, not visible or behind a block | 404 | `exchange.post_not_found` |
+| A participant taking a step that belongs to the other side | 403 | `exchange.not_allowed` |
 
 The role-permission tests (`Api/RolePermissionTests.cs`) call the protected
 routes as each demo role and check these answers.

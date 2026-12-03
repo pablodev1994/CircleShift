@@ -76,7 +76,7 @@ flowchart LR
 |---|---|---|
 | Week 1 | **Community concept & Angular/.NET bootstrap** — Add community rules, personas, ADR 0001 and Angular app shell, bootstrap ASP.NET Core API with health route, EF Core and Compose | ✅ Done |
 | Week 2 | **Accounts, permissions & profile privacy** — Add member profiles, roles and authorization policies, add Angular onboarding, profile editor and visibility and block API | ✅ Done |
-| Week 3 | **Offers, requests, availability & invitations** — Add skill catalog, offers, requests and Angular feed, add IANA availability windows, exchange states and slot suggestions, add Angular invitation panel and weekly availability editor | Planned |
+| Week 3 | **Offers, requests, availability & invitations** — Add skill catalog, offers, requests and Angular feed, add IANA availability windows, exchange states and slot suggestions, add Angular invitation panel and weekly availability editor | ✅ Done |
 | Week 4 | **Session confirmation & time-credit ledger** — Add session confirmations and credit journal models, add idempotent time-credit settlement and wallet history | Planned |
 | Week 5 | **Semantic matching & explained ranking** — Add hard filters, keyword baseline and Angular match cards, add embedding provider adapter with mock fallback and re-embedding worker, add compare-match drawer and ranking feedback | Planned |
 | Week 6 | **Real-time messaging & first staging** — Add conversations, messages and authenticated SignalR hub, add cursor history, outbox delivery and Angular message thread | Planned |
@@ -88,6 +88,7 @@ flowchart LR
 - [Community rules](docs/community-policy/community-rules.md): adult-only scope, allowed skills, privacy and moderation
 - [Personas](docs/product/personas.md) and permission summary
 - [Exchange lifecycle](docs/domain/exchange-lifecycle.md): states, time-credit settlement and time zones
+- [Scheduling walkthrough](docs/exchanges/scheduling-walkthrough.md): inviting, answering and time-zone conversion examples with the demo members
 - [ADR 0001](docs/adr/0001-angular-dotnet-modular-monolith.md): Angular front end and a modular ASP.NET Core monolith
 - [Development setup](docs/setup/dev-setup.md): toolchains, local services, migrations, seed and checks
 - [Design tokens](docs/design/design-tokens.md): colors with measured contrast, spacing, type and focus rules

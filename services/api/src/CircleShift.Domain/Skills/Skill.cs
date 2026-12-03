@@ -52,6 +52,10 @@ public sealed partial class Skill
         return new Skill { Id = id, Slug = slug, Name = trimmedName, Category = category };
     }
 
+    /// <summary>Whether <paramref name="slug"/> has the catalog slug shape (it may still be unknown).</summary>
+    public static bool IsValidSlug(string? slug) =>
+        !string.IsNullOrEmpty(slug) && slug.Length <= SlugMaxLength && SlugRegex().IsMatch(slug);
+
     [GeneratedRegex(SlugPattern, RegexOptions.CultureInvariant)]
     private static partial Regex SlugRegex();
 }
