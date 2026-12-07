@@ -97,36 +97,7 @@ public sealed partial class RoleMatrixDocTests
         return policy is null ? "signed-in adult" : $"`{policy}`";
     }
 
-    /// <summary>Body rows of the table between <c>&lt;!-- name:start --&gt;</c> and <c>&lt;!-- name:end --&gt;</c>.</summary>
-    private static List<string> TableRows(string name)
-    {
-        var text = File.ReadAllText(FindDoc());
-        var start = text.IndexOf($"<!-- {name}:start -->", StringComparison.Ordinal);
-        var end = text.IndexOf($"<!-- {name}:end -->", StringComparison.Ordinal);
-        Assert.True(start >= 0 && end > start, $"{DocPath} has no {name} markers.");
-
-        return text[start..end]
-            .Split('\n')
-            .Select(line => line.Trim())
-            .Where(line => line.StartsWith('|'))
-            .Skip(2) // header and separator
-            .Select(line => string.Join(" | ", line.Trim('|').Split('|').Select(cell => cell.Trim())))
-            .ToList();
-    }
-
-    private static string FindDoc()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            var candidate = Path.Combine(directory.FullName, DocPath);
-            if (File.Exists(candidate))
-            {
-                return candidate;
-            }
-        }
-
-        throw new FileNotFoundException($"{DocPath} not found above {AppContext.BaseDirectory}.");
-    }
+    private static List<string> TableRows(string name) => DocTables.Rows(DocPath, name);
 
     [GeneratedRegex(@"\{(\w+):[^}]+\}")]
     private static partial Regex RouteConstraint();

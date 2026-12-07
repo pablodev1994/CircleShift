@@ -1,11 +1,13 @@
 using CircleShift.Application.Abstractions;
 using CircleShift.Domain.Accounts;
 using CircleShift.Infrastructure.Accounts;
+using CircleShift.Infrastructure.Credits;
 using CircleShift.Infrastructure.Exchanges;
 using CircleShift.Infrastructure.Persistence;
 using CircleShift.Infrastructure.Posts;
 using CircleShift.Infrastructure.Profiles;
 using CircleShift.Infrastructure.Seeding;
+using CircleShift.Infrastructure.Sessions;
 using CircleShift.Infrastructure.Skills;
 using CircleShift.Infrastructure.Time;
 using Microsoft.AspNetCore.Identity;
@@ -32,6 +34,9 @@ public static class DependencyInjection
         services.AddScoped<PostService>();
         services.AddScoped<AvailabilityService>();
         services.AddScoped<ExchangeService>();
+        services.AddScoped<SessionService>();
+        services.AddScoped<SettlementService>();
+        services.AddScoped<WalletService>();
         services.AddScoped<SkillCatalogService>();
         services.AddScoped<DemoDataSeeder>();
         return services;

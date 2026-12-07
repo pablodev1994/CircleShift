@@ -5,6 +5,7 @@ using CircleShift.Domain;
 using CircleShift.Domain.Accounts;
 using CircleShift.Infrastructure;
 using CircleShift.Infrastructure.Accounts;
+using CircleShift.Infrastructure.Credits;
 using CircleShift.Infrastructure.Persistence;
 using CircleShift.Infrastructure.Seeding;
 using Microsoft.AspNetCore.Mvc;
@@ -109,6 +110,17 @@ if (args is ["bootstrap-admin", var adminEmail])
         Console.Error.WriteLine(error.Message);
         return 1;
     }
+}
+
+// `dotnet run -- settle-sessions` posts the credit journal of every completed
+// session that is missing one (a recovery job; settlement normally happens in
+// the confirming request). Safe to run any number of times.
+if (args is ["settle-sessions"])
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var posted = await scope.ServiceProvider.GetRequiredService<SettlementService>().SettleOutstandingAsync();
+    Console.WriteLine($"Sessions settled: {posted}");
+    return 0;
 }
 
 app.UseExceptionHandler();

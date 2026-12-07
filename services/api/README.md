@@ -128,9 +128,18 @@ from each slug or handle. See [demo profiles](../../docs/product/demo-profiles.m
 | `POST /api/v1/exchanges/{id}/decline` | the invited member | `{ version, reason? }` (reason ≤300, one line) |
 | `POST /api/v1/exchanges/{id}/cancel` | requester while proposed, either side once accepted | `{ version, reason? }` |
 | `GET /api/v1/exchanges/{id}/slot-suggestions?days=&limit=` | participants | Tentative slots in the overlap of both weeks; `days` 1–28 (default 14), `limit` 1–20 (default 10) |
+| `POST /api/v1/sessions` | `exchanges.participate`, participants | `{ exchangeId, exchangeVersion, start }` — books the session of an accepted exchange; the exchange moves to `scheduled` |
+| `GET /api/v1/sessions?exchangeId=&status=&limit=&offset=` | member | Your sessions, soonest first |
+| `GET /api/v1/sessions/{id}` | participants | The session with both members' local times, completion confirmations and `settlement` (`awaiting_confirmations` / `settled` / `not_settled`) with its journal |
+| `POST /api/v1/sessions/{id}/confirm-completion` | `exchanges.participate`, participants | `{ revision }` — after the end; the second confirmation completes the session and the exchange and settles the credits |
+| `GET /api/v1/wallet` | member | Your balance, minutes held by booked sessions, free minutes, totals, bootstrap grant and ended sessions waiting for confirmations |
+| `GET /api/v1/wallet/entries?limit=&offset=` | member | Your ledger entries, newest first, each with its journal and the balance after it |
+| `POST /api/v1/wallet/bootstrap` | `exchanges.participate` | Claims the labelled 120 starting minutes once (201; 200 when already claimed) |
 
 - States so far: `proposed` → `accepted` / `declined` / `expired` /
-  `cancelled`, and `accepted` → `cancelled`. Unanswered invitations expire 7
+  `cancelled`, `accepted` → `scheduled` / `cancelled`, `scheduled` →
+  `cancelled` before the session starts, and `scheduled` → `completed` when
+  both members confirmed the session and its credits were settled. Unanswered invitations expire 7
   days after they were sent; the expiry is written (with no actor) the next
   time either participant reads or acts on them, and a late answer gets 409
   `exchange.expired`.
@@ -152,6 +161,44 @@ from each slug or handle. See [demo profiles](../../docs/product/demo-profiles.m
   slots touched by a daylight-saving change. Weekly windows stay private; only
   the suggested slots are shared. See
   [exchange lifecycle](../../docs/domain/exchange-lifecycle.md) for the DST rules.
+- Booking a session (`POST /api/v1/sessions`) takes the exchange `version`
+  like every other step. `start` is a UTC quarter hour (422
+  `session.start_invalid`) 12 hours to 28 days ahead (422 `session.too_soon` /
+  `session.too_far`); the session lasts the exchange's minutes. In one
+  transaction that locks both members' rows, the API re-checks that the whole
+  session sits inside both weekly availabilities (409
+  `session.outside_availability`) and that neither member has another session
+  then (409 `session.conflict`), then saves the session, one booking per
+  member and the `scheduled` event. Bookings are half-open, so back-to-back
+  sessions are fine. PostgreSQL's exclusion constraint
+  `ex_session_bookings_no_overlap` (btree_gist) refuses overlapping unreleased
+  bookings of one member even if two requests race past the check.
+- Cancelling a scheduled exchange cancels its session in the same save and
+  releases both bookings; once the session has started it is 409
+  `session.already_started`.
+- Booking also needs the learner's free credits (balance minus the minutes
+  held by their other booked sessions) to cover the session, else 409
+  `credits.insufficient` (the message never shows the learner's balance to the
+  provider). Booking locks both members, so racing bookings cannot overspend.
+- Once a session has ended, each participant confirms it took place
+  (`POST /api/v1/sessions/{id}/confirm-completion` with the session
+  `revision`; earlier is 409 `session.not_finished`, a stale revision 409
+  `session.stale_revision`). One transaction locks both members and the
+  session row, records the confirmation and, on the second one, completes the
+  session, moves the exchange to `completed` and posts the settlement journal:
+  the learner `spend`s the session's minutes and the provider `earn`s them.
+  Confirming again is a no-op (200, header `CircleShift-Completion: replayed`;
+  otherwise `confirmed` or `settled`).
+- Ledger: `completion_confirmations` (one per participant and session),
+  `credit_journals` and `credit_entries` (minutes; append-only; a deferred
+  trigger refuses to commit a journal whose entries do not add up to zero; one
+  settlement journal per session (unique `session_id`), moving exactly its
+  minutes from the learner to the provider; one labelled `bootstrap_grant` per
+  member). `dotnet run -- settle-sessions` settles any completed session that
+  is missing its journal; it is safe to run repeatedly or in parallel. See
+  [exchange lifecycle](../../docs/domain/exchange-lifecycle.md) and
+  [time credits](../../docs/wallet/credits-and-settlement.md) (settlement
+  math, worked example, ledger audit queries).
 
 ## Health routes
 

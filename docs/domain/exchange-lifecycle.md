@@ -49,14 +49,20 @@ For a session of `d` minutes between provider `P` and recipient `R`, settlement 
 | `R` | `−d` |
 
 - The sum of deltas in every journal is `0`.
-- A session can be settled only once: the ledger has a unique key on `(session_id, posting_type)`, and settlement requests carry an idempotency key. Retries return the original journal.
+- A session can be settled only once: `credit_journals` has a unique `session_id`, and each journal has each posting type (`spend`, `earn`) once. Settlement happens inside the confirming transaction (both members and the session row locked); a repeated confirmation or a rerun of the `settle-sessions` recovery job finds the journal and posts nothing.
+- The database checks every journal when the transaction commits (a deferred constraint trigger): at least two entries adding up to zero, a settlement moving exactly the completed session's minutes from the learner (`spend`) to the provider (`earn`), and a bootstrap grant crediting its grantee from the community pool (`issue`, the only entry without a member). Journals and entries are never updated or deleted.
 - A recipient's balance cannot go below zero. New members get an explicit `bootstrap_grant` journal (labelled in the wallet history), never a hidden starting balance.
+- Worked example, wallet fields and audit queries: [time credits](../wallet/credits-and-settlement.md).
 
 ## What the API implements so far
 
-`proposed`, `accepted`, `declined`, `expired` and `cancelled` exist today
-(`/api/v1/exchanges`, see the [API README](../../services/api/README.md)).
-Scheduling, completion, disputes and settlement follow in later steps.
+`proposed`, `accepted`, `scheduled`, `completed`, `declined`, `expired` and
+`cancelled` exist today (`/api/v1/exchanges`, `/api/v1/sessions` and
+`/api/v1/wallet`, see the [API README](../../services/api/README.md)). The
+first completion confirmation leaves the exchange `scheduled` (the session
+shows who has confirmed); the second completes it and settles the credits in
+the same transaction, so `completed` already means settled. Disputes follow in
+a later step.
 
 | Step | Who | From | To |
 |---|---|---|---|
@@ -64,7 +70,10 @@ Scheduling, completion, disputes and settlement follow in later steps.
 | Accept | the post author (recipient) | `proposed` | `accepted` |
 | Decline (optional reason) | the recipient | `proposed` | `declined` |
 | Withdraw (optional reason) | the requester | `proposed` | `cancelled` |
+| Schedule (a slot inside both weeks, nobody double-booked) | either participant | `accepted` | `scheduled` |
 | Cancel (optional reason) | either participant | `accepted` | `cancelled` |
+| Cancel before the session starts (releases both bookings) | either participant | `scheduled` | `cancelled` |
+| Confirm completion after the end (the second one settles the credits) | each participant once | `scheduled` | `completed` |
 | Expire | nobody — 7 days after the invitation | `proposed` | `expired` |
 
 Every step writes one row to `exchange_events` with the actor (none for

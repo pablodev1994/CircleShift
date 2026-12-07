@@ -97,6 +97,13 @@ gets it, so a forgotten attribute fails closed.
 | POST | `/api/v1/exchanges/{exchangeId}/cancel` | `exchanges.participate` |
 | GET | `/api/v1/exchanges/{exchangeId}/events` | signed-in adult |
 | GET | `/api/v1/exchanges/{exchangeId}/slot-suggestions` | signed-in adult |
+| GET | `/api/v1/sessions` | signed-in adult |
+| GET | `/api/v1/sessions/{sessionId}` | signed-in adult |
+| POST | `/api/v1/sessions` | `exchanges.participate` |
+| POST | `/api/v1/sessions/{sessionId}/confirm-completion` | `exchanges.participate` |
+| GET | `/api/v1/wallet` | signed-in adult |
+| GET | `/api/v1/wallet/entries` | signed-in adult |
+| POST | `/api/v1/wallet/bootstrap` | `exchanges.participate` |
 | GET | `/health/live` | anyone |
 | GET | `/health/ready` | anyone |
 <!-- endpoint-access:end -->
@@ -105,7 +112,8 @@ gets it, so a forgotten attribute fails closed.
 only return what the caller may see ([privacy controls](privacy-controls.md)),
 the board and single posts follow the author's profile visibility and blocks,
 and register/sign-in are rate limited per IP. Exchanges are visible to their
-two participants only, and availability only to its owner.
+two participants only, as are their booked sessions, availability only to
+its owner, and a wallet only to its member.
 
 ## Responses when access is refused
 
@@ -119,6 +127,7 @@ two participants only, and availability only to its owner.
 | An exchange the caller does not take part in | 404 | `exchange.not_found` |
 | Inviting to a post that is not published, not visible or behind a block | 404 | `exchange.post_not_found` |
 | A participant taking a step that belongs to the other side | 403 | `exchange.not_allowed` |
+| A session the caller does not take part in | 404 | `session.not_found` |
 
 The role-permission tests (`Api/RolePermissionTests.cs`) call the protected
 routes as each demo role and check these answers.

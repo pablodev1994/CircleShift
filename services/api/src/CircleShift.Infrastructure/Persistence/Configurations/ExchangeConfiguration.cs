@@ -8,7 +8,7 @@ namespace CircleShift.Infrastructure.Persistence.Configurations;
 
 internal sealed class ExchangeConfiguration : IEntityTypeConfiguration<Exchange>
 {
-    private const string StatusNames = "'proposed', 'accepted', 'declined', 'expired', 'cancelled'";
+    private const string StatusNames = "'proposed', 'accepted', 'declined', 'expired', 'cancelled', 'scheduled', 'completed'";
 
     public void Configure(EntityTypeBuilder<Exchange> builder)
     {
@@ -49,7 +49,7 @@ internal sealed class ExchangeConfiguration : IEntityTypeConfiguration<Exchange>
         // One open invitation per member and post; a new one is possible once it is closed.
         builder.HasIndex(exchange => new { exchange.PostId, exchange.RequesterId })
             .IsUnique()
-            .HasFilter("status IN ('proposed', 'accepted')")
+            .HasFilter("status IN ('proposed', 'accepted', 'scheduled')")
             .HasDatabaseName("ux_exchanges_open_per_post_requester");
 
         // "Sent" and "received" lists, most recently changed first.
@@ -90,7 +90,7 @@ internal sealed class ExchangeConfiguration : IEntityTypeConfiguration<Exchange>
 
 internal sealed class ExchangeEventConfiguration : IEntityTypeConfiguration<ExchangeEvent>
 {
-    private const string StatusNames = "'proposed', 'accepted', 'declined', 'expired', 'cancelled'";
+    private const string StatusNames = "'proposed', 'accepted', 'declined', 'expired', 'cancelled', 'scheduled', 'completed'";
 
     public void Configure(EntityTypeBuilder<ExchangeEvent> builder)
     {

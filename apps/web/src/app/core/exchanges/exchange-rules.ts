@@ -12,6 +12,8 @@ export const EXCHANGE_LIMITS = {
 export const STATUS_LABELS: Readonly<Record<ExchangeStatus, string>> = {
   proposed: 'Waiting for an answer',
   accepted: 'Accepted',
+  scheduled: 'Session booked',
+  completed: 'Completed',
   declined: 'Declined',
   expired: 'Expired',
   cancelled: 'Cancelled',
@@ -184,7 +186,7 @@ export interface ExchangeActions {
   readonly decline: boolean;
   /** The requester takes back an unanswered invitation. */
   readonly withdraw: boolean;
-  /** Either participant calls off an accepted exchange. */
+  /** Either participant calls off an accepted exchange, or a booked one before its session starts. */
   readonly cancel: boolean;
 }
 
@@ -197,7 +199,7 @@ export function actionsFor(exchange: Exchange, memberId: string | undefined): Ex
     accept: proposed && isRecipient,
     decline: proposed && isRecipient,
     withdraw: proposed && isRequester,
-    cancel: exchange.status === 'accepted' && (isRecipient || isRequester),
+    cancel: (exchange.status === 'accepted' || exchange.status === 'scheduled') && (isRecipient || isRequester),
   };
 }
 

@@ -1,8 +1,10 @@
 using CircleShift.Domain.Accounts;
 using CircleShift.Domain.Availability;
+using CircleShift.Domain.Credits;
 using CircleShift.Domain.Exchanges;
 using CircleShift.Domain.Members;
 using CircleShift.Domain.Posts;
+using CircleShift.Domain.Sessions;
 using CircleShift.Domain.Skills;
 using Microsoft.EntityFrameworkCore;
 
@@ -27,6 +29,16 @@ public sealed class CircleShiftDbContext(DbContextOptions<CircleShiftDbContext> 
     public DbSet<Exchange> Exchanges => Set<Exchange>();
 
     public DbSet<ExchangeEvent> ExchangeEvents => Set<ExchangeEvent>();
+
+    public DbSet<ExchangeSession> Sessions => Set<ExchangeSession>();
+
+    public DbSet<SessionBooking> SessionBookings => Set<SessionBooking>();
+
+    public DbSet<CompletionConfirmation> CompletionConfirmations => Set<CompletionConfirmation>();
+
+    public DbSet<CreditJournal> CreditJournals => Set<CreditJournal>();
+
+    public DbSet<CreditEntry> CreditEntries => Set<CreditEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CircleShiftDbContext).Assembly);

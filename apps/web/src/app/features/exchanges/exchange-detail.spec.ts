@@ -194,6 +194,74 @@ describe('ExchangeDetail', () => {
     expect(el.querySelector('[aria-label="Next step"]')).toBeNull();
   });
 
+  it('books a suggested slot with the exchange version and explains a refusal for missing credits', async () => {
+    const accepted = { ...base, status: 'accepted' as const, version: 2 };
+    await render('laura', accepted);
+    expect(el.textContent).toContain('either of you books it');
+    must(el.querySelector<HTMLButtonElement>('button[aria-label="Book Sat 27 Mar 2027, 09:00–10:00 (UTC-05:00)"]')).click();
+    const request = http.expectOne('/api/v1/sessions');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ exchangeId: 'x1', exchangeVersion: 2, start: '2027-03-27T14:00:00+00:00' });
+    request.flush(
+      { code: 'credits.insufficient', message: 'The learner does not have 60 free credit minutes.' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await settle();
+    expect(must(el.querySelector('.form-error')).textContent).toContain('does not have enough free credits');
+  });
+
+  it('links a booked exchange to its session instead of suggesting times', async () => {
+    const scheduled = { ...base, status: 'scheduled' as const, version: 3 };
+    await TestBed.configureTestingModule({
+      imports: [ExchangeDetail],
+      providers: [provideZonelessChangeDetection(), provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    await signIn('laura');
+    fixture = TestBed.createComponent(ExchangeDetail);
+    fixture.componentRef.setInput('id', 'x1');
+    el = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(el);
+    fixture.detectChanges();
+    flushLoad(scheduled);
+    await settle();
+    http.expectOne('/api/v1/exchanges/x1/events').flush([]);
+    const list = http.expectOne((r) => r.url === '/api/v1/sessions');
+    expect(list.request.params.get('exchangeId')).toBe('x1');
+    list.flush({
+      items: [
+        {
+          id: 's1',
+          exchangeId: 'x1',
+          status: 'scheduled',
+          revision: 1,
+          provider: { id: 'tomas', displayName: 'Tomás R.', timeZoneId: 'Europe/Madrid', localStart: '2027-03-27T15:00:00+01:00', localEnd: '2027-03-27T16:00:00+01:00' },
+          learner: { id: 'laura', displayName: 'Laura M.', timeZoneId: 'America/Bogota', localStart: '2027-03-27T09:00:00-05:00', localEnd: '2027-03-27T10:00:00-05:00' },
+          start: '2027-03-27T14:00:00+00:00',
+          end: '2027-03-27T15:00:00+00:00',
+          minutes: 60,
+          scheduledById: 'laura',
+          confirmations: [],
+          confirmedByMe: false,
+          createdAt: '2027-03-25T10:00:00+00:00',
+          completedAt: null,
+          cancelledAt: null,
+          settlement: 'awaiting_confirmations',
+          settlementJournal: null,
+        },
+      ],
+      total: 1,
+      limit: 5,
+      offset: 0,
+    });
+    await settle();
+    const link = must(el.querySelector<HTMLAnchorElement>('a[href="/sessions/s1"]'));
+    expect(link.textContent?.trim()).toBe('Sat 27 Mar 2027, 09:00–10:00 (UTC-05:00)');
+    expect(el.querySelector('.slots')).toBeNull();
+    expect(el.textContent).toContain('Session booked');
+    expect(el.textContent).toContain('Cancel exchange…');
+  });
+
   it('tells the member to add availability when they have none', async () => {
     await TestBed.configureTestingModule({
       imports: [ExchangeDetail],
