@@ -128,9 +128,13 @@ from each slug or handle. See [demo profiles](../../docs/product/demo-profiles.m
 | `POST /api/v1/exchanges/{id}/decline` | the invited member | `{ version, reason? }` (reason ≤300, one line) |
 | `POST /api/v1/exchanges/{id}/cancel` | requester while proposed, either side once accepted | `{ version, reason? }` |
 | `GET /api/v1/exchanges/{id}/slot-suggestions?days=&limit=` | participants | Tentative slots in the overlap of both weeks; `days` 1–28 (default 14), `limit` 1–20 (default 10) |
+| `POST /api/v1/sessions` | `exchanges.participate`, participants | `{ exchangeId, exchangeVersion, start }` — books the session of an accepted exchange; the exchange moves to `scheduled` |
+| `GET /api/v1/sessions?exchangeId=&status=&limit=&offset=` | member | Your sessions, soonest first |
+| `GET /api/v1/sessions/{id}` | participants | The session with both members' local times and completion confirmations |
 
 - States so far: `proposed` → `accepted` / `declined` / `expired` /
-  `cancelled`, and `accepted` → `cancelled`. Unanswered invitations expire 7
+  `cancelled`, `accepted` → `scheduled` / `cancelled`, and `scheduled` →
+  `cancelled` before the session starts. Unanswered invitations expire 7
   days after they were sent; the expiry is written (with no actor) the next
   time either participant reads or acts on them, and a late answer gets 409
   `exchange.expired`.
@@ -152,6 +156,28 @@ from each slug or handle. See [demo profiles](../../docs/product/demo-profiles.m
   slots touched by a daylight-saving change. Weekly windows stay private; only
   the suggested slots are shared. See
   [exchange lifecycle](../../docs/domain/exchange-lifecycle.md) for the DST rules.
+- Booking a session (`POST /api/v1/sessions`) takes the exchange `version`
+  like every other step. `start` is a UTC quarter hour (422
+  `session.start_invalid`) 12 hours to 28 days ahead (422 `session.too_soon` /
+  `session.too_far`); the session lasts the exchange's minutes. In one
+  transaction that locks both members' rows, the API re-checks that the whole
+  session sits inside both weekly availabilities (409
+  `session.outside_availability`) and that neither member has another session
+  then (409 `session.conflict`), then saves the session, one booking per
+  member and the `scheduled` event. Bookings are half-open, so back-to-back
+  sessions are fine. PostgreSQL's exclusion constraint
+  `ex_session_bookings_no_overlap` (btree_gist) refuses overlapping unreleased
+  bookings of one member even if two requests race past the check.
+- Cancelling a scheduled exchange cancels its session in the same save and
+  releases both bookings; once the session has started it is 409
+  `session.already_started`.
+- Ledger tables are in place for the next step: `completion_confirmations`
+  (one per participant and session, participants only), `credit_journals` and
+  `credit_entries` (minutes; append-only; a deferred trigger refuses to commit
+  a journal whose entries do not add up to zero; one settlement journal per
+  session, moving exactly its minutes from the learner to the provider; one
+  labelled `bootstrap_grant` per member). See
+  [exchange lifecycle](../../docs/domain/exchange-lifecycle.md).
 
 ## Health routes
 

@@ -115,6 +115,104 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CircleShift.Domain.Credits.CreditEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("DeltaMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("delta_minutes");
+
+                    b.Property<Guid>("JournalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("journal_id");
+
+                    b.Property<Guid?>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<string>("PostingType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("posting_type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_credit_entries");
+
+                    b.HasIndex("MemberId")
+                        .HasDatabaseName("ix_credit_entries_member")
+                        .HasFilter("member_id IS NOT NULL");
+
+                    b.HasIndex("JournalId", "PostingType")
+                        .IsUnique()
+                        .HasDatabaseName("ux_credit_entries_journal_posting_type");
+
+                    b.ToTable("credit_entries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_credit_entries_member", "(posting_type = 'issue') = (member_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_credit_entries_posting_type", "posting_type IN ('issue', 'grant', 'spend', 'earn')");
+
+                            t.HasCheckConstraint("ck_credit_entries_sign", "(posting_type IN ('issue', 'spend') AND delta_minutes < 0) OR (posting_type IN ('grant', 'earn') AND delta_minutes > 0)");
+                        });
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Credits.CreditJournal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("GranteeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("grantee_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Memo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("memo");
+
+                    b.Property<DateTimeOffset>("PostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("posted_at");
+
+                    b.Property<Guid?>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_credit_journals");
+
+                    b.HasIndex("GranteeId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_credit_journals_grantee")
+                        .HasFilter("grantee_id IS NOT NULL");
+
+                    b.HasIndex("SessionId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_credit_journals_session")
+                        .HasFilter("session_id IS NOT NULL");
+
+                    b.ToTable("credit_journals", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_credit_journals_kind", "kind IN ('bootstrap_grant', 'session_settlement')");
+
+                            t.HasCheckConstraint("ck_credit_journals_memo_length", "char_length(memo) BETWEEN 1 AND 200");
+
+                            t.HasCheckConstraint("ck_credit_journals_subject", "(kind = 'session_settlement' AND session_id IS NOT NULL AND grantee_id IS NULL) OR (kind = 'bootstrap_grant' AND grantee_id IS NOT NULL AND session_id IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("CircleShift.Domain.Exchanges.Exchange", b =>
                 {
                     b.Property<Guid>("Id")
@@ -184,7 +282,7 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                     b.HasIndex("PostId", "RequesterId")
                         .IsUnique()
                         .HasDatabaseName("ux_exchanges_open_per_post_requester")
-                        .HasFilter("status IN ('proposed', 'accepted')");
+                        .HasFilter("status IN ('proposed', 'accepted', 'scheduled')");
 
                     b.HasIndex("RecipientId", "UpdatedAt")
                         .HasDatabaseName("ix_exchanges_recipient_updated");
@@ -206,7 +304,7 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_exchanges_session_minutes", "session_minutes BETWEEN 15 AND 180");
 
-                            t.HasCheckConstraint("ck_exchanges_status", "status IN ('proposed', 'accepted', 'declined', 'expired', 'cancelled')");
+                            t.HasCheckConstraint("ck_exchanges_status", "status IN ('proposed', 'accepted', 'declined', 'expired', 'cancelled', 'scheduled')");
 
                             t.HasCheckConstraint("ck_exchanges_version", "version >= 1");
                         });
@@ -261,11 +359,11 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_exchange_events_first", "(version = 1) = (from_status IS NULL)");
 
-                            t.HasCheckConstraint("ck_exchange_events_from_status", "from_status IS NULL OR from_status IN ('proposed', 'accepted', 'declined', 'expired', 'cancelled')");
+                            t.HasCheckConstraint("ck_exchange_events_from_status", "from_status IS NULL OR from_status IN ('proposed', 'accepted', 'declined', 'expired', 'cancelled', 'scheduled')");
 
                             t.HasCheckConstraint("ck_exchange_events_reason_length", "char_length(reason) <= 300");
 
-                            t.HasCheckConstraint("ck_exchange_events_to_status", "to_status IN ('proposed', 'accepted', 'declined', 'expired', 'cancelled')");
+                            t.HasCheckConstraint("ck_exchange_events_to_status", "to_status IN ('proposed', 'accepted', 'declined', 'expired', 'cancelled', 'scheduled')");
                         });
                 });
 
@@ -527,6 +625,166 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CircleShift.Domain.Sessions.CompletionConfirmation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmed_at");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_completion_confirmations");
+
+                    b.HasIndex("MemberId");
+
+                    b.HasIndex("SessionId", "MemberId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_completion_confirmations_session_member");
+
+                    b.ToTable("completion_confirmations", (string)null);
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Sessions.ExchangeSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("EndAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("end_at");
+
+                    b.Property<Guid>("ExchangeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exchange_id");
+
+                    b.Property<Guid>("LearnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("learner_id");
+
+                    b.Property<int>("Minutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("minutes");
+
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("provider_id");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<Guid>("ScheduledById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scheduled_by_id");
+
+                    b.Property<DateTimeOffset>("StartAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_exchange_sessions");
+
+                    b.HasIndex("ExchangeId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_exchange_sessions_live_per_exchange")
+                        .HasFilter("status <> 'cancelled'");
+
+                    b.HasIndex("LearnerId", "StartAt")
+                        .HasDatabaseName("ix_exchange_sessions_learner_start");
+
+                    b.HasIndex("ProviderId", "StartAt")
+                        .HasDatabaseName("ix_exchange_sessions_provider_start");
+
+                    b.ToTable("exchange_sessions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_exchange_sessions_cancelled_at", "(status = 'cancelled') = (cancelled_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_exchange_sessions_completed_at", "(status = 'completed') = (completed_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_exchange_sessions_length", "end_at = start_at + make_interval(mins => minutes)");
+
+                            t.HasCheckConstraint("ck_exchange_sessions_minutes", "minutes BETWEEN 15 AND 180");
+
+                            t.HasCheckConstraint("ck_exchange_sessions_not_self", "provider_id <> learner_id");
+
+                            t.HasCheckConstraint("ck_exchange_sessions_revision", "revision >= 1");
+
+                            t.HasCheckConstraint("ck_exchange_sessions_scheduled_by", "scheduled_by_id = provider_id OR scheduled_by_id = learner_id");
+
+                            t.HasCheckConstraint("ck_exchange_sessions_status", "status IN ('scheduled', 'completed', 'cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Sessions.SessionBooking", b =>
+                {
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<DateTimeOffset>("EndAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("end_at");
+
+                    b.Property<DateTimeOffset?>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("released_at");
+
+                    b.Property<DateTimeOffset>("StartAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start_at");
+
+                    b.HasKey("SessionId", "MemberId")
+                        .HasName("pk_session_bookings");
+
+                    b.HasIndex("MemberId", "StartAt")
+                        .HasDatabaseName("ix_session_bookings_active_member_start")
+                        .HasFilter("released_at IS NULL");
+
+                    b.ToTable("session_bookings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_session_bookings_period", "end_at > start_at");
+                        });
+                });
+
             modelBuilder.Entity("CircleShift.Domain.Skills.Skill", b =>
                 {
                     b.Property<Guid>("Id")
@@ -582,6 +840,37 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_availability_windows_member");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Credits.CreditEntry", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Credits.CreditJournal", null)
+                        .WithMany("Entries")
+                        .HasForeignKey("JournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_credit_entries_journal");
+
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_credit_entries_member");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Credits.CreditJournal", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("GranteeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_credit_journals_grantee");
+
+                    b.HasOne("CircleShift.Domain.Sessions.ExchangeSession", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_credit_journals_session");
                 });
 
             modelBuilder.Entity("CircleShift.Domain.Exchanges.Exchange", b =>
@@ -672,6 +961,76 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_posts_skill");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Sessions.CompletionConfirmation", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_completion_confirmations_member");
+
+                    b.HasOne("CircleShift.Domain.Sessions.ExchangeSession", null)
+                        .WithMany("Confirmations")
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_completion_confirmations_session");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Sessions.ExchangeSession", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Exchanges.Exchange", null)
+                        .WithMany()
+                        .HasForeignKey("ExchangeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_exchange_sessions_exchange");
+
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("LearnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_exchange_sessions_learner");
+
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("ProviderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_exchange_sessions_provider");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Sessions.SessionBooking", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_session_bookings_member");
+
+                    b.HasOne("CircleShift.Domain.Sessions.ExchangeSession", null)
+                        .WithMany("Bookings")
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_session_bookings_session");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Credits.CreditJournal", b =>
+                {
+                    b.Navigation("Entries");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Sessions.ExchangeSession", b =>
+                {
+                    b.Navigation("Bookings");
+
+                    b.Navigation("Confirmations");
                 });
 #pragma warning restore 612, 618
         }

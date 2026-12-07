@@ -5,6 +5,7 @@ using CircleShift.Domain.Exchanges;
 using CircleShift.Domain.Members;
 using CircleShift.Domain.Posts;
 using CircleShift.Infrastructure.Persistence;
+using CircleShift.Infrastructure.Sessions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -20,6 +21,7 @@ namespace CircleShift.Infrastructure.Exchanges;
 public sealed class ExchangeService(
     CircleShiftDbContext db,
     AvailabilityService availability,
+    SessionService sessions,
     IClock clock,
     ILogger<ExchangeService> logger)
 {
@@ -63,7 +65,9 @@ public sealed class ExchangeService(
         if (await db.Exchanges.AnyAsync(
                 existing => existing.PostId == postId
                     && existing.RequesterId == requesterId
-                    && (existing.Status == ExchangeStatus.Proposed || existing.Status == ExchangeStatus.Accepted),
+                    && (existing.Status == ExchangeStatus.Proposed
+                        || existing.Status == ExchangeStatus.Accepted
+                        || existing.Status == ExchangeStatus.Scheduled),
                 cancellationToken))
         {
             throw AlreadyOpen();
@@ -159,7 +163,15 @@ public sealed class ExchangeService(
     public async Task<ExchangeView> CancelAsync(Guid memberId, Guid exchangeId, int expectedVersion, string? reason, CancellationToken cancellationToken = default)
     {
         var exchange = await LoadForChangeAsync(memberId, exchangeId, cancellationToken);
-        return await ApplyAsync(memberId, exchange, exchange.Cancel(memberId, expectedVersion, reason, clock.UtcNow), cancellationToken);
+        var wasScheduled = exchange.Status == ExchangeStatus.Scheduled;
+        var step = exchange.Cancel(memberId, expectedVersion, reason, clock.UtcNow);
+        if (wasScheduled)
+        {
+            // The booked session goes with the exchange and frees both members' time, in the same save.
+            await sessions.CancelForExchangeAsync(memberId, exchange.Id, cancellationToken);
+        }
+
+        return await ApplyAsync(memberId, exchange, step, cancellationToken);
     }
 
     /// <summary>The audit trail, oldest first. Participants only.</summary>

@@ -114,8 +114,9 @@ public sealed class Exchange
     }
 
     /// <summary>
-    /// The requester can withdraw an unanswered invitation; once accepted,
-    /// either participant can cancel.
+    /// The requester can withdraw an unanswered invitation; once accepted or
+    /// scheduled, either participant can cancel (the caller releases a
+    /// scheduled session in the same save).
     /// </summary>
     public ExchangeEvent Cancel(Guid actorId, int expectedVersion, string? reason, DateTimeOffset now)
     {
@@ -129,7 +130,7 @@ public sealed class Exchange
         var allowed = Status switch
         {
             ExchangeStatus.Proposed => actorId == RequesterId,
-            ExchangeStatus.Accepted => true,
+            ExchangeStatus.Accepted or ExchangeStatus.Scheduled => true,
             _ => throw Invalid($"A {Status.ToName()} exchange cannot be cancelled."),
         };
         if (!allowed)
@@ -139,6 +140,27 @@ public sealed class Exchange
 
         var cleaned = CleanText(reason, ReasonMaxLength, "exchange.reason_invalid", allowNewLines: false);
         return Move(actorId, ExchangeStatus.Cancelled, cleaned, now);
+    }
+
+    /// <summary>
+    /// Records that a session was booked for this accepted exchange. Called by
+    /// <see cref="Sessions.ExchangeSession.Schedule"/>, which checks the slot.
+    /// </summary>
+    internal ExchangeEvent MarkScheduled(Guid actorId, int expectedVersion, DateTimeOffset now)
+    {
+        if (!IsParticipant(actorId))
+        {
+            throw new DomainException("exchange.not_found", "No exchange with this id.");
+        }
+
+        RequireNotExpired(now);
+        CheckVersion(expectedVersion);
+        if (Status != ExchangeStatus.Accepted)
+        {
+            throw Invalid($"Only accepted exchanges can be scheduled; this one is {Status.ToName()}.");
+        }
+
+        return Move(actorId, ExchangeStatus.Scheduled, null, now);
     }
 
     private void RequireRecipient(Guid actorId, string action)
