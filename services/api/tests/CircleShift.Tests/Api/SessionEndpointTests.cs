@@ -2,20 +2,19 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using CircleShift.Infrastructure.Persistence;
-using CircleShift.Infrastructure.Seeding;
 using Microsoft.EntityFrameworkCore;
 
 namespace CircleShift.Tests.Api;
 
 public sealed class SessionEndpointTests(ExchangeApiFactory factory) : IClassFixture<ExchangeApiFactory>
 {
-    private static readonly string[] AllDays = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+    private readonly SessionScenario scenario = new(factory);
 
     [Fact]
     public async Task An_accepted_exchange_is_scheduled_inside_both_weeks_and_both_members_see_it()
     {
-        var pair = await AcceptedPairAsync("Europe/Madrid", "America/Bogota");
-        var start = NextQuarter(hoursAhead: 24);
+        var pair = await scenario.AcceptedPairAsync("Europe/Madrid", "America/Bogota");
+        var start = scenario.NextQuarter(hoursAhead: 24);
 
         var response = await pair.Requester.PostAsync("/api/v1/sessions", new { exchangeId = pair.ExchangeId, exchangeVersion = 2, start });
 
@@ -57,25 +56,25 @@ public sealed class SessionEndpointTests(ExchangeApiFactory factory) : IClassFix
         var mine = await pair.Author.Client.GetFromJsonAsync<JsonElement>($"/api/v1/sessions?exchangeId={pair.ExchangeId}&status=scheduled");
         Assert.Equal(sessionId, Assert.Single(mine.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
 
-        var (stranger, _) = await MemberAsync("stranger");
+        var (stranger, _) = await scenario.MemberAsync("stranger");
         var hidden = await stranger.Client.GetAsync($"/api/v1/sessions/{sessionId}");
         Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
-        Assert.Equal("session.not_found", await CodeAsync(hidden));
+        Assert.Equal("session.not_found", await SessionScenario.CodeAsync(hidden));
         Assert.Equal(0, (await stranger.Client.GetFromJsonAsync<JsonElement>("/api/v1/sessions")).GetProperty("total").GetInt32());
         var outsider = await stranger.PostAsync("/api/v1/sessions", new { exchangeId = pair.ExchangeId, exchangeVersion = 3, start = start.AddDays(1) });
         Assert.Equal(HttpStatusCode.NotFound, outsider.StatusCode);
-        Assert.Equal("exchange.not_found", await CodeAsync(outsider));
+        Assert.Equal("exchange.not_found", await SessionScenario.CodeAsync(outsider));
 
         // A second booking for the same exchange is refused.
         var again = await pair.Author.PostAsync("/api/v1/sessions", new { exchangeId = pair.ExchangeId, exchangeVersion = 3, start = start.AddDays(1) });
         Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
-        Assert.Equal("exchange.invalid_transition", await CodeAsync(again));
+        Assert.Equal("exchange.invalid_transition", await SessionScenario.CodeAsync(again));
     }
 
     [Fact]
     public async Task Slots_outside_either_week_or_too_close_or_on_an_old_version_are_refused_without_changes()
     {
-        var pair = await AcceptedPairAsync("Europe/Madrid", "Europe/Madrid", requesterWindow: ("10:00", "12:00"));
+        var pair = await scenario.AcceptedPairAsync("Europe/Madrid", "Europe/Madrid", requesterWindow: ("10:00", "12:00"));
         var tomorrow = factory.Clock.UtcNow.Date.AddDays(2);
         var madrid = TimeZoneInfo.FindSystemTimeZoneById("Europe/Madrid");
         DateTimeOffset MadridAt(int hour, int minute) => new(tomorrow.AddHours(hour).AddMinutes(minute), madrid.GetUtcOffset(tomorrow.AddHours(hour)));
@@ -86,14 +85,14 @@ public sealed class SessionEndpointTests(ExchangeApiFactory factory) : IClassFix
             (new { exchangeId = pair.ExchangeId, exchangeVersion = 2, start = MadridAt(11, 30) }, HttpStatusCode.Conflict, "session.outside_availability"),
             (new { exchangeId = pair.ExchangeId, exchangeVersion = 2, start = MadridAt(9, 0) }, HttpStatusCode.Conflict, "session.outside_availability"),
             (new { exchangeId = pair.ExchangeId, exchangeVersion = 2, start = MadridAt(10, 10) }, HttpStatusCode.UnprocessableEntity, "session.start_invalid"),
-            (new { exchangeId = pair.ExchangeId, exchangeVersion = 2, start = NextQuarter(hoursAhead: 1) }, HttpStatusCode.UnprocessableEntity, "session.too_soon"),
-            (new { exchangeId = pair.ExchangeId, exchangeVersion = 2, start = NextQuarter(hoursAhead: 24 * 29) }, HttpStatusCode.UnprocessableEntity, "session.too_far"),
+            (new { exchangeId = pair.ExchangeId, exchangeVersion = 2, start = scenario.NextQuarter(hoursAhead: 1) }, HttpStatusCode.UnprocessableEntity, "session.too_soon"),
+            (new { exchangeId = pair.ExchangeId, exchangeVersion = 2, start = scenario.NextQuarter(hoursAhead: 24 * 29) }, HttpStatusCode.UnprocessableEntity, "session.too_far"),
             (new { exchangeId = pair.ExchangeId, exchangeVersion = 1, start = MadridAt(10, 0) }, HttpStatusCode.Conflict, "exchange.stale_version"),
         })
         {
             var response = await pair.Requester.PostAsync("/api/v1/sessions", body);
             Assert.Equal(status, response.StatusCode);
-            Assert.Equal(code, await CodeAsync(response));
+            Assert.Equal(code, await SessionScenario.CodeAsync(response));
         }
 
         var missing = await pair.Requester.PostAsync("/api/v1/sessions", new { exchangeId = pair.ExchangeId, exchangeVersion = 2 });
@@ -110,26 +109,26 @@ public sealed class SessionEndpointTests(ExchangeApiFactory factory) : IClassFix
     [Fact]
     public async Task Proposed_exchanges_cannot_be_scheduled()
     {
-        var (author, _, postId) = await AuthorWithPostAsync();
-        var (requester, _) = await MemberAsync("requester");
-        await SetAvailabilityAsync(author, "Europe/Madrid");
-        await SetAvailabilityAsync(requester, "Europe/Madrid");
-        var exchangeId = await InviteAsync(requester, postId);
+        var (author, _, postId) = await scenario.AuthorWithPostAsync();
+        var (requester, _) = await scenario.MemberAsync("requester");
+        await SessionScenario.SetAvailabilityAsync(author, "Europe/Madrid");
+        await SessionScenario.SetAvailabilityAsync(requester, "Europe/Madrid");
+        var exchangeId = await SessionScenario.InviteAsync(requester, postId);
 
-        var response = await requester.PostAsync("/api/v1/sessions", new { exchangeId, exchangeVersion = 1, start = NextQuarter(hoursAhead: 24) });
+        var response = await requester.PostAsync("/api/v1/sessions", new { exchangeId, exchangeVersion = 1, start = scenario.NextQuarter(hoursAhead: 24) });
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal("exchange.invalid_transition", await CodeAsync(response));
+        Assert.Equal("exchange.invalid_transition", await SessionScenario.CodeAsync(response));
     }
 
     [Fact]
     public async Task A_member_is_never_booked_twice_at_once_and_cancelling_frees_the_time()
     {
         // One learner with two accepted exchanges, with two different teachers.
-        var (learner, learnerId) = await MemberAsync("learner");
-        await SetAvailabilityAsync(learner, "Europe/Madrid");
-        var first = await AcceptedWithAsync(learner, "Europe/Madrid");
-        var second = await AcceptedWithAsync(learner, "Europe/Madrid");
-        var start = NextQuarter(hoursAhead: 30);
+        var (learner, learnerId) = await scenario.MemberAsync("learner");
+        await SessionScenario.SetAvailabilityAsync(learner, "Europe/Madrid");
+        var first = await scenario.AcceptedWithAsync(learner, "Europe/Madrid");
+        var second = await scenario.AcceptedWithAsync(learner, "Europe/Madrid");
+        var start = scenario.NextQuarter(hoursAhead: 30);
 
         var booked = await learner.PostAsync("/api/v1/sessions", new { exchangeId = first.ExchangeId, exchangeVersion = 2, start });
         Assert.Equal(HttpStatusCode.Created, booked.StatusCode);
@@ -139,7 +138,7 @@ public sealed class SessionEndpointTests(ExchangeApiFactory factory) : IClassFix
         {
             var response = await second.Author.PostAsync("/api/v1/sessions", new { exchangeId = second.ExchangeId, exchangeVersion = 2, start = clashing });
             Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-            Assert.Equal("session.conflict", await CodeAsync(response));
+            Assert.Equal("session.conflict", await SessionScenario.CodeAsync(response));
         }
 
         // Cancelling the first exchange cancels its session and releases the hour.
@@ -156,7 +155,7 @@ public sealed class SessionEndpointTests(ExchangeApiFactory factory) : IClassFix
             (await second.Author.PostAsync("/api/v1/sessions", new { exchangeId = second.ExchangeId, exchangeVersion = 2, start })).StatusCode);
 
         // Back-to-back is fine: the next session starts when this one ends.
-        var third = await AcceptedWithAsync(learner, "Europe/Madrid");
+        var third = await scenario.AcceptedWithAsync(learner, "Europe/Madrid");
         Assert.Equal(
             HttpStatusCode.Created,
             (await learner.PostAsync("/api/v1/sessions", new { exchangeId = third.ExchangeId, exchangeVersion = 2, start = start.AddHours(1) })).StatusCode);
@@ -172,15 +171,15 @@ public sealed class SessionEndpointTests(ExchangeApiFactory factory) : IClassFix
     [Fact]
     public async Task A_session_that_has_started_cannot_be_cancelled()
     {
-        var pair = await AcceptedPairAsync("Europe/Madrid", "Europe/Madrid");
-        var start = NextQuarter(hoursAhead: 13);
+        var pair = await scenario.AcceptedPairAsync("Europe/Madrid", "Europe/Madrid");
+        var start = scenario.NextQuarter(hoursAhead: 13);
         Assert.Equal(HttpStatusCode.Created, (await pair.Author.PostAsync("/api/v1/sessions", new { exchangeId = pair.ExchangeId, exchangeVersion = 2, start })).StatusCode);
 
         factory.Clock.Advance(TimeSpan.FromHours(14));
 
         var late = await pair.Requester.PostAsync($"/api/v1/exchanges/{pair.ExchangeId}/cancel", new { version = 3 });
         Assert.Equal(HttpStatusCode.Conflict, late.StatusCode);
-        Assert.Equal("session.already_started", await CodeAsync(late));
+        Assert.Equal("session.already_started", await SessionScenario.CodeAsync(late));
         var exchange = await pair.Author.Client.GetFromJsonAsync<JsonElement>($"/api/v1/exchanges/{pair.ExchangeId}");
         Assert.Equal("scheduled", exchange.GetProperty("status").GetString());
     }
@@ -188,82 +187,8 @@ public sealed class SessionEndpointTests(ExchangeApiFactory factory) : IClassFix
     [Fact]
     public async Task Unknown_status_filters_and_bad_paging_are_refused()
     {
-        var (member, _) = await MemberAsync("lister");
-        Assert.Equal("sessions.status_invalid", await CodeAsync(await member.Client.GetAsync("/api/v1/sessions?status=settled")));
-        Assert.Equal("sessions.paging_invalid", await CodeAsync(await member.Client.GetAsync("/api/v1/sessions?limit=51")));
+        var (member, _) = await scenario.MemberAsync("lister");
+        Assert.Equal("sessions.status_invalid", await SessionScenario.CodeAsync(await member.Client.GetAsync("/api/v1/sessions?status=settled")));
+        Assert.Equal("sessions.paging_invalid", await SessionScenario.CodeAsync(await member.Client.GetAsync("/api/v1/sessions?limit=51")));
     }
-
-    private async Task<Pair> AcceptedPairAsync(string authorZone, string requesterZone, (string Start, string End)? requesterWindow = null)
-    {
-        var (requester, requesterId) = await MemberAsync("requester", "Tomás Requester");
-        await SetAvailabilityAsync(requester, requesterZone, requesterWindow);
-        var pair = await AcceptedWithAsync(requester, authorZone);
-        return pair with { RequesterId = requesterId };
-    }
-
-    /// <summary>A new author with a published offer and a full week, whose invitation from <paramref name="requester"/> is accepted.</summary>
-    private async Task<Pair> AcceptedWithAsync(ApiSession requester, string authorZone)
-    {
-        var (author, authorId, postId) = await AuthorWithPostAsync();
-        await SetAvailabilityAsync(author, authorZone);
-        var exchangeId = await InviteAsync(requester, postId);
-        Assert.Equal(HttpStatusCode.OK, (await author.PostAsync($"/api/v1/exchanges/{exchangeId}/accept", new { version = 1 })).StatusCode);
-        return new Pair(author, authorId, requester, Guid.Empty, exchangeId);
-    }
-
-    private async Task<(ApiSession Author, Guid AuthorId, Guid PostId)> AuthorWithPostAsync()
-    {
-        await factory.WithServiceAsync<SeedResult, DemoDataSeeder>(seeder => seeder.SeedAsync(includeDemoMembers: false));
-        var (author, authorId) = await MemberAsync("author", "Laura Author");
-        var response = await author.PostAsync("/api/v1/posts", new
-        {
-            kind = "offer",
-            skill = "gardening",
-            title = $"Balcony gardening {Guid.NewGuid():N}"[..40],
-            body = "Pots, soil and watering.",
-            sessionMinutes = 60,
-            publish = true,
-        });
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return (author, authorId, (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid());
-    }
-
-    private async Task<(ApiSession Session, Guid Id)> MemberAsync(string prefix, string displayName = "Session Member")
-    {
-        var session = factory.NewSession();
-        var id = await session.RegisterAsync($"{prefix}-{Guid.NewGuid():N}@example.org", displayName);
-        await session.SetProfileAsync(displayName, "members");
-        return (session, id);
-    }
-
-    private static async Task<Guid> InviteAsync(ApiSession requester, Guid postId)
-    {
-        var response = await requester.PostAsync("/api/v1/exchanges", new { postId });
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
-    }
-
-    private static async Task SetAvailabilityAsync(ApiSession member, string timeZoneId, (string Start, string End)? window = null)
-    {
-        var (start, end) = window ?? ("00:00", "24:00");
-        var response = await member.PutAsync("/api/v1/members/me/availability", new
-        {
-            timeZoneId,
-            windows = AllDays.Select(day => new { day, start, end }),
-        });
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    }
-
-    /// <summary>The first UTC quarter hour at least <paramref name="hoursAhead"/> from the API's clock.</summary>
-    private DateTimeOffset NextQuarter(int hoursAhead)
-    {
-        var at = factory.Clock.UtcNow.AddHours(hoursAhead);
-        var quarter = TimeSpan.FromMinutes(15).Ticks;
-        return new DateTimeOffset((at.UtcTicks + quarter - 1) / quarter * quarter, TimeSpan.Zero);
-    }
-
-    private static async Task<string?> CodeAsync(HttpResponseMessage response) =>
-        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString();
-
-    private sealed record Pair(ApiSession Author, Guid AuthorId, ApiSession Requester, Guid RequesterId, Guid ExchangeId);
 }

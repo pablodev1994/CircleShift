@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using CircleShift.Api.Authorization;
 using CircleShift.Api.Errors;
 using CircleShift.Domain.Sessions;
+using CircleShift.Infrastructure.Credits;
 using CircleShift.Infrastructure.Sessions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,7 +17,7 @@ namespace CircleShift.Api.Controllers;
 [ApiController]
 [Route("api/v1/sessions")]
 [Produces("application/json")]
-public sealed class SessionsController(SessionService sessions) : ControllerBase
+public sealed class SessionsController(SessionService sessions, SettlementService settlement) : ControllerBase
 {
     /// <summary>The caller's sessions, soonest first; filter by <c>exchangeId</c> or <c>status</c>.</summary>
     [HttpGet]
@@ -74,7 +75,35 @@ public sealed class SessionsController(SessionService sessions) : ControllerBase
             cancellationToken);
         return CreatedAtAction(nameof(Get), new { sessionId = session.Id }, SessionResponse.From(session));
     }
+
+    /// <summary>
+    /// Confirms, as one of its two members, that the session took place, once
+    /// it has ended. The second confirmation completes the session and the
+    /// exchange and settles the credits in the same transaction: the learner
+    /// spends the session's minutes and the provider earns them, once.
+    /// Confirming again returns the session unchanged (200) whatever
+    /// <c>revision</c> is sent, so retries are safe.
+    /// </summary>
+    [HttpPost("{sessionId:guid}/confirm-completion")]
+    [Authorize(Policy = Permissions.ExchangesParticipate)]
+    [ProducesResponseType<SessionResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<SessionResponse>> ConfirmCompletion(
+        Guid sessionId,
+        ConfirmCompletionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var memberId = User.RequireMemberId();
+        var outcome = await settlement.ConfirmCompletionAsync(memberId, sessionId, request.Revision, cancellationToken);
+        var session = await sessions.FindAsync(memberId, sessionId, cancellationToken)
+            ?? throw new InvalidOperationException("A confirmed session disappeared.");
+        Response.Headers["CircleShift-Completion"] = outcome.ToString().ToLowerInvariant();
+        return Ok(SessionResponse.From(session));
+    }
 }
+
+public sealed record ConfirmCompletionRequest([Range(1, int.MaxValue)] int Revision);
 
 public sealed record ScheduleSessionRequest(
     Guid ExchangeId,
@@ -106,7 +135,9 @@ public sealed record SessionResponse(
     bool ConfirmedByMe,
     DateTimeOffset CreatedAt,
     DateTimeOffset? CompletedAt,
-    DateTimeOffset? CancelledAt)
+    DateTimeOffset? CancelledAt,
+    string Settlement,
+    SessionSettlementResponse? SettlementJournal)
 {
     public static SessionResponse From(SessionView session) => new(
         session.Id,
@@ -123,7 +154,20 @@ public sealed record SessionResponse(
         session.ConfirmedByMe,
         session.CreatedAt,
         session.CompletedAt,
-        session.CancelledAt);
+        session.CancelledAt,
+        SettlementState(session),
+        session.Settlement is { } journal ? new SessionSettlementResponse(journal.JournalId, journal.PostedAt) : null);
+
+    /// <summary>
+    /// <c>awaiting_confirmations</c> while booked, <c>settled</c> once the
+    /// credits moved, <c>not_settled</c> for a cancelled session (nothing moves).
+    /// </summary>
+    private static string SettlementState(SessionView session) => session switch
+    {
+        { Settlement: not null } => "settled",
+        { Status: SessionStatus.Cancelled } => "not_settled",
+        _ => "awaiting_confirmations",
+    };
 
     private static SessionParticipantResponse Participant(SessionParticipant participant, SessionView session)
     {
@@ -136,5 +180,7 @@ public sealed record SessionResponse(
             TimeZoneInfo.ConvertTime(session.EndAt, zone));
     }
 }
+
+public sealed record SessionSettlementResponse(Guid JournalId, DateTimeOffset PostedAt);
 
 public sealed record SessionListResponse(IReadOnlyList<SessionResponse> Items, int Total, int Limit, int Offset);

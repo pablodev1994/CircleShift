@@ -163,6 +163,26 @@ public sealed class Exchange
         return Move(actorId, ExchangeStatus.Scheduled, null, now);
     }
 
+    /// <summary>
+    /// Records that the exchange's session was completed and settled. Called
+    /// with the confirmation that completed the session, by its member; a
+    /// completed exchange returns null, so a repeated settlement adds nothing.
+    /// </summary>
+    internal ExchangeEvent? MarkCompleted(Guid actorId, DateTimeOffset now)
+    {
+        if (Status == ExchangeStatus.Completed)
+        {
+            return null;
+        }
+
+        if (Status != ExchangeStatus.Scheduled)
+        {
+            throw Invalid($"Only scheduled exchanges can be completed; this one is {Status.ToName()}.");
+        }
+
+        return Move(actorId, ExchangeStatus.Completed, null, now);
+    }
+
     private void RequireRecipient(Guid actorId, string action)
     {
         if (!IsParticipant(actorId))

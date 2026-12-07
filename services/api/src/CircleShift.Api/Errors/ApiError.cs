@@ -33,7 +33,7 @@ public static class ApiErrors
             or "exchange.stale_version" or "exchange.invalid_transition" or "exchange.expired" or "exchange.already_open"
             or "exchange.limit_reached" or "exchange.profile_hidden" or "exchange.unavailable"
             or "session.conflict" or "session.outside_availability" or "session.stale_revision" or "session.invalid_transition"
-            or "session.already_started" or "session.not_finished"
+            or "session.already_started" or "session.not_finished" or "credits.insufficient"
             => StatusCodes.Status409Conflict,
         "role.self_verification" or "exchange.not_allowed" => StatusCodes.Status403Forbidden,
         _ => StatusCodes.Status422UnprocessableEntity,

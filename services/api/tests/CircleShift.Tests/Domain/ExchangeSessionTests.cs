@@ -193,6 +193,33 @@ public sealed class ExchangeSessionTests
     internal static ExchangeSession Scheduled(PostKind kind = PostKind.Offer) =>
         ExchangeSession.Schedule(Guid.NewGuid(), Accepted(kind), Author, 2, Start, Now).Session;
 
+    [Fact]
+    public void Settling_a_completed_session_posts_its_minutes_and_completes_the_exchange_once()
+    {
+        var exchange = Accepted(PostKind.Offer);
+        var (session, _) = ExchangeSession.Schedule(Guid.NewGuid(), exchange, Requester, 2, Start, Now);
+        var after = session.EndAt.AddMinutes(5);
+        session.ConfirmCompletion(Requester, 1, after);
+        Assert.Equal("credits.session_not_completed", Assert.Throws<DomainException>(() => session.Settle(Guid.NewGuid(), exchange, Requester, after)).Code);
+        Assert.Equal(ExchangeStatus.Scheduled, exchange.Status);
+
+        session.ConfirmCompletion(Author, 2, after);
+        var (journal, completed) = session.Settle(Guid.NewGuid(), exchange, Author, after);
+
+        Assert.Equal(session.Id, journal.SessionId);
+        Assert.Equal([(Requester, -45), (Author, 45)], journal.Entries.Select(entry => (entry.MemberId!.Value, entry.DeltaMinutes)));
+        Assert.NotNull(completed);
+        Assert.Equal((ExchangeStatus.Completed, 4), (exchange.Status, exchange.Version));
+        Assert.Equal(((ExchangeStatus?)ExchangeStatus.Scheduled, ExchangeStatus.Completed, (Guid?)Author), (completed.FromStatus, completed.ToStatus, completed.ActorId));
+        Assert.False(exchange.Status.IsOpen());
+
+        // A second settlement attempt adds no exchange step (the database refuses the second journal).
+        var (_, again) = session.Settle(Guid.NewGuid(), exchange, Author, after);
+        Assert.Null(again);
+        Assert.Equal(4, exchange.Version);
+        Assert.Equal("exchange.invalid_transition", Assert.Throws<DomainException>(() => exchange.Cancel(Author, 4, null, after)).Code);
+    }
+
     private static Exchange Proposed(PostKind kind) =>
         Exchange.Invite(Guid.NewGuid(), Requester, new InvitedPost(Guid.NewGuid(), Author, kind, 45), null, Now.AddHours(-2)).Exchange;
 

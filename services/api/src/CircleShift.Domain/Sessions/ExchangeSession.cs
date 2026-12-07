@@ -1,3 +1,4 @@
+using CircleShift.Domain.Credits;
 using CircleShift.Domain.Exchanges;
 
 namespace CircleShift.Domain.Sessions;
@@ -156,6 +157,24 @@ public sealed class ExchangeSession
 
         Touch(now);
         return confirmation;
+    }
+
+    /// <summary>
+    /// Settles a completed session: the journal that moves its minutes from
+    /// the learner to the provider, and the exchange's scheduled → completed
+    /// step (null if the exchange is already completed). Both are saved in
+    /// the transaction that recorded the completing confirmation; the
+    /// database keeps a second journal for the same session from committing.
+    /// </summary>
+    public (CreditJournal Journal, ExchangeEvent? Completed) Settle(Guid journalId, Exchange exchange, Guid actorId, DateTimeOffset now)
+    {
+        if (exchange.Id != ExchangeId)
+        {
+            throw new InvalidOperationException("A session is settled together with its own exchange.");
+        }
+
+        var journal = CreditJournal.SettleSession(journalId, this, now);
+        return (journal, exchange.MarkCompleted(actorId, now));
     }
 
     /// <summary>Cancels a session that has not started yet and releases both members' time.</summary>

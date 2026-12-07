@@ -1,6 +1,6 @@
 import type { OnChanges } from '@angular/core';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { focusWhenPresent } from '../../core/a11y/focus';
 import { toApiError } from '../../core/api/api-error';
@@ -18,11 +18,21 @@ import {
   wallClockRange,
 } from '../../core/exchanges/exchange-rules';
 import { formatMinutes } from '../../core/posts/post-rules';
+import type { BookedSession } from '../../core/wallet/wallet.api';
+import { SessionsApi } from '../../core/wallet/wallet.api';
+import { STAGE_LABELS, sessionProblem, sessionStage } from '../../core/wallet/wallet-rules';
 
 type Step = 'decline' | 'withdraw' | 'cancel';
 
 /** Codes after which the page reloads the exchange, because it moved on. */
-const RELOAD_CODES = new Set(['exchange.stale_version', 'exchange.expired', 'exchange.invalid_transition', 'exchange.unavailable']);
+const RELOAD_CODES = new Set([
+  'exchange.stale_version',
+  'exchange.expired',
+  'exchange.invalid_transition',
+  'exchange.unavailable',
+  'session.outside_availability',
+  'session.conflict',
+]);
 
 const STEP_TEXT: Readonly<Record<Step, { readonly button: string; readonly question: string; readonly done: string }>> = {
   decline: { button: 'Decline', question: 'Decline this invitation?', done: 'You declined the invitation.' },
@@ -101,14 +111,27 @@ const STEP_TEXT: Readonly<Record<Step, { readonly button: string; readonly quest
           </div>
         }
 
+        @if (booked(); as found) {
+          <h2>Booked session</h2>
+          <p>
+            <a [routerLink]="['/sessions', found.id]">{{ range(ownSide(found)[0], ownSide(found)[1]) }}</a>
+            · <span class="exchange-status" [attr.data-status]="found.status">{{ stageLabels[stage(found)] }}</span>
+          </p>
+        }
+
         @if (item.status === 'proposed' || item.status === 'accepted') {
           <h2 id="slots-title">Suggested times</h2>
           @if (slotsError(); as message) {
             <p class="form-error" role="alert">{{ message }}</p>
           } @else if (suggestions(); as found) {
             <p class="field-hint">
-              Times when both weekly availabilities overlap in the next two weeks, at least 12 hours ahead. Nothing is booked
-              yet; agree on one of them together.
+              Times when both weekly availabilities overlap in the next two weeks, at least 12 hours ahead.
+              @if (item.status === 'accepted') {
+                Agree on one of them together, then either of you books it. Booking holds the learner's credits until you
+                both confirm the session took place.
+              } @else {
+                Nothing can be booked until the invitation is accepted.
+              }
             </p>
             @if (!mine()?.hasAvailability) {
               <p class="notice">
@@ -128,6 +151,9 @@ const STEP_TEXT: Readonly<Record<Step, { readonly button: string; readonly quest
                       <th scope="col">Your time ({{ mine()?.timeZoneId }})</th>
                       <th scope="col">{{ other().displayName }}'s time ({{ theirs()?.timeZoneId }})</th>
                       <th scope="col">UTC</th>
+                      @if (item.status === 'accepted') {
+                        <th scope="col"><span class="visually-hidden">Book</span></th>
+                      }
                     </tr>
                   </thead>
                   <tbody>
@@ -141,6 +167,19 @@ const STEP_TEXT: Readonly<Record<Step, { readonly button: string; readonly quest
                         </td>
                         <td>{{ theirRange(slot) }}</td>
                         <td>{{ range(slot.start, slot.end) }}</td>
+                        @if (item.status === 'accepted') {
+                          <td>
+                            <button
+                              type="button"
+                              class="button-secondary"
+                              [disabled]="busy()"
+                              [attr.aria-label]="'Book ' + ownRange(slot)"
+                              (click)="book(slot)"
+                            >
+                              Book
+                            </button>
+                          </td>
+                        }
                       </tr>
                     }
                   </tbody>
@@ -176,7 +215,9 @@ const STEP_TEXT: Readonly<Record<Step, { readonly button: string; readonly quest
 })
 export class ExchangeDetail implements OnChanges {
   private readonly api = inject(ExchangesApi);
+  private readonly sessions = inject(SessionsApi);
   private readonly session = inject(SessionService);
+  private readonly router = inject(Router);
 
   readonly id = input.required<string>();
 
@@ -186,10 +227,13 @@ export class ExchangeDetail implements OnChanges {
   protected readonly minutes = formatMinutes;
   protected readonly range = wallClockRange;
   protected readonly when = (iso: string): string => formatInstant(iso);
+  protected readonly stageLabels = STAGE_LABELS;
+  protected readonly stage = (found: BookedSession) => sessionStage(found, new Date());
 
   protected readonly exchange = signal<Exchange | null>(null);
   protected readonly events = signal<readonly ExchangeEvent[]>([]);
   protected readonly suggestions = signal<SlotSuggestions | null>(null);
+  protected readonly booked = signal<BookedSession | null>(null);
   protected readonly slotsError = signal<string | null>(null);
   protected readonly notFound = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -259,6 +303,38 @@ export class ExchangeDetail implements OnChanges {
         return event.fromStatus === 'proposed' ? `${actor ?? 'Someone'} withdrew the invitation` : `${actor ?? 'Someone'} cancelled`;
       case 'expired':
         return 'The invitation expired without an answer';
+      case 'scheduled':
+        return `${actor ?? 'Someone'} booked the session`;
+      case 'completed':
+        return `${actor ?? 'Someone'} confirmed last; the session is complete and the credits are settled`;
+    }
+  }
+
+  protected ownSide(found: BookedSession): [string, string] {
+    const me = found.provider.id === this.meId() ? found.provider : found.learner;
+    return [me.localStart, me.localEnd];
+  }
+
+  /** Books the slot for this accepted exchange, then opens the session. */
+  protected async book(slot: Slot): Promise<void> {
+    const item = this.exchange();
+    if (!item) return;
+    this.busy.set(true);
+    this.error.set(null);
+    this.notice.set('');
+    try {
+      const created = await this.sessions.schedule(item.id, item.version, slot.start);
+      await this.router.navigate(['/sessions', created.id], { queryParams: { booked: 1 } });
+    } catch (error) {
+      const problem = toApiError(error);
+      const own = problem.code.startsWith('session.') || problem.code.startsWith('credits.');
+      this.error.set(own ? sessionProblem(problem.code, problem.message) : exchangeProblem(problem.code, problem.message));
+      if (RELOAD_CODES.has(problem.code)) {
+        await this.load(false);
+      }
+      void focusWhenPresent('.form-error');
+    } finally {
+      this.busy.set(false);
     }
   }
 
@@ -299,7 +375,7 @@ export class ExchangeDetail implements OnChanges {
       this.confirming.set(null);
       this.exchange.set(updated);
       this.notice.set(done);
-      await Promise.all([this.loadEvents(updated.id), this.loadSlots(updated)]);
+      await Promise.all([this.loadEvents(updated.id), this.loadSlots(updated), this.loadBooked(updated)]);
     } catch (error) {
       const problem = toApiError(error);
       this.error.set(exchangeProblem(problem.code, problem.message));
@@ -319,7 +395,7 @@ export class ExchangeDetail implements OnChanges {
     try {
       const item = await this.api.get(this.id());
       this.exchange.set(item);
-      await Promise.all([this.loadEvents(item.id), this.loadSlots(item)]);
+      await Promise.all([this.loadEvents(item.id), this.loadSlots(item), this.loadBooked(item)]);
     } catch (error) {
       const problem = toApiError(error);
       if (problem.status === 404) {
@@ -336,6 +412,20 @@ export class ExchangeDetail implements OnChanges {
       this.events.set(await this.api.events(exchangeId));
     } catch {
       this.events.set([]);
+    }
+  }
+
+  /** The session of a booked or completed exchange. */
+  private async loadBooked(item: Exchange): Promise<void> {
+    if (item.status !== 'scheduled' && item.status !== 'completed') {
+      this.booked.set(null);
+      return;
+    }
+    try {
+      const page = await this.sessions.list({ exchangeId: item.id, limit: 5 });
+      this.booked.set(page.items.find((found) => found.status !== 'cancelled') ?? null);
+    } catch {
+      this.booked.set(null);
     }
   }
 

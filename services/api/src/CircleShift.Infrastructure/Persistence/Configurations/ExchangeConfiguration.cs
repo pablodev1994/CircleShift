@@ -8,7 +8,7 @@ namespace CircleShift.Infrastructure.Persistence.Configurations;
 
 internal sealed class ExchangeConfiguration : IEntityTypeConfiguration<Exchange>
 {
-    private const string StatusNames = "'proposed', 'accepted', 'declined', 'expired', 'cancelled', 'scheduled'";
+    private const string StatusNames = "'proposed', 'accepted', 'declined', 'expired', 'cancelled', 'scheduled', 'completed'";
 
     public void Configure(EntityTypeBuilder<Exchange> builder)
     {
@@ -90,7 +90,7 @@ internal sealed class ExchangeConfiguration : IEntityTypeConfiguration<Exchange>
 
 internal sealed class ExchangeEventConfiguration : IEntityTypeConfiguration<ExchangeEvent>
 {
-    private const string StatusNames = "'proposed', 'accepted', 'declined', 'expired', 'cancelled', 'scheduled'";
+    private const string StatusNames = "'proposed', 'accepted', 'declined', 'expired', 'cancelled', 'scheduled', 'completed'";
 
     public void Configure(EntityTypeBuilder<ExchangeEvent> builder)
     {

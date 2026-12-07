@@ -1,8 +1,10 @@
 using CircleShift.Application.Abstractions;
 using CircleShift.Domain;
 using CircleShift.Domain.Availability;
+using CircleShift.Domain.Credits;
 using CircleShift.Domain.Exchanges;
 using CircleShift.Domain.Sessions;
+using CircleShift.Infrastructure.Credits;
 using CircleShift.Infrastructure.Exchanges;
 using CircleShift.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -50,15 +52,8 @@ public sealed class SessionService(
                     cancellationToken)
                 ?? throw new DomainException("exchange.not_found", "No exchange with this id.");
 
-            if (transaction is not null)
-            {
-                // Lock both members in a fixed order, so two bookings touching the same member run one after the other.
-                var first = exchange.RequesterId.CompareTo(exchange.RecipientId) < 0 ? exchange.RequesterId : exchange.RecipientId;
-                var second = first == exchange.RequesterId ? exchange.RecipientId : exchange.RequesterId;
-                await db.Database.ExecuteSqlInterpolatedAsync(
-                    $"SELECT 1 FROM members WHERE id IN ({first}, {second}) ORDER BY id FOR UPDATE",
-                    cancellationToken);
-            }
+            // Lock both members in a fixed order, so two bookings (or a booking and a settlement) touching the same member run one after the other.
+            await LedgerQueries.LockMembersAsync(db, exchange.RequesterId, exchange.RecipientId, cancellationToken);
 
             if (await BlockedAsync(exchange.RequesterId, exchange.RecipientId, cancellationToken))
             {
@@ -78,6 +73,12 @@ public sealed class SessionService(
             {
                 throw Conflict();
             }
+
+            // The learner's free credits must cover this session on top of the ones already booked.
+            Wallet.RequireAffordable(
+                await LedgerQueries.BalanceAsync(db, session.LearnerId, cancellationToken),
+                await LedgerQueries.HeldAsync(db, session.LearnerId, cancellationToken),
+                session.Minutes);
 
             db.Sessions.Add(session);
             db.ExchangeEvents.Add(scheduled);
@@ -191,7 +192,7 @@ public sealed class SessionService(
     private async Task<SessionView> RequireViewAsync(Guid memberId, Guid sessionId, CancellationToken cancellationToken) =>
         (await ToViewsAsync(memberId, Participating(memberId).Where(session => session.Id == sessionId), cancellationToken)).Single();
 
-    /// <summary>Loads the page with its confirmations, then the participants' names and zones.</summary>
+    /// <summary>Loads the page with its confirmations, then the participants' names and zones and any settlement journals.</summary>
     private async Task<List<SessionView>> ToViewsAsync(Guid memberId, IQueryable<ExchangeSession> sessions, CancellationToken cancellationToken)
     {
         var page = await sessions.Include(session => session.Confirmations).ToListAsync(cancellationToken);
@@ -211,6 +212,11 @@ public sealed class SessionService(
             .Select(window => new { window.MemberId, window.TimeZoneId })
             .Distinct()
             .ToListAsync(cancellationToken);
+        var sessionIds = page.Select(session => session.Id).ToList();
+        var settlements = await db.CreditJournals.AsNoTracking()
+            .Where(journal => journal.SessionId != null && sessionIds.Contains(journal.SessionId.Value))
+            .Select(journal => new { SessionId = journal.SessionId!.Value, journal.Id, journal.PostedAt })
+            .ToDictionaryAsync(journal => journal.SessionId, journal => new SessionSettlementView(journal.Id, journal.PostedAt), cancellationToken);
         var people = members.ToDictionary(
             member => member.Id,
             member => new SessionParticipant(
@@ -233,7 +239,8 @@ public sealed class SessionService(
             session.HasConfirmed(memberId),
             session.CreatedAt,
             session.CompletedAt,
-            session.CancelledAt))];
+            session.CancelledAt,
+            settlements.GetValueOrDefault(session.Id)))];
     }
 
     private static string? SqlState(DbUpdateException error) => (error.InnerException as Npgsql.PostgresException)?.SqlState;
@@ -245,6 +252,9 @@ public sealed class SessionService(
 public sealed record SessionParticipant(Guid Id, string DisplayName, string TimeZoneId);
 
 public sealed record SessionConfirmationView(Guid MemberId, DateTimeOffset ConfirmedAt);
+
+/// <summary>The journal that settled a completed session.</summary>
+public sealed record SessionSettlementView(Guid JournalId, DateTimeOffset PostedAt);
 
 public sealed record SessionView(
     Guid Id,
@@ -261,6 +271,7 @@ public sealed record SessionView(
     bool ConfirmedByMe,
     DateTimeOffset CreatedAt,
     DateTimeOffset? CompletedAt,
-    DateTimeOffset? CancelledAt);
+    DateTimeOffset? CancelledAt,
+    SessionSettlementView? Settlement);
 
 public sealed record SessionPage(IReadOnlyList<SessionView> Items, int Total, int Limit, int Offset);

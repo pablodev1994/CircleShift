@@ -92,13 +92,16 @@ export const routes: Routes = [
     loadComponent: () => import('./features/exchanges/availability-editor').then((m) => m.AvailabilityEditor),
   },
   {
+    path: 'sessions/:id',
+    title: 'Session · CircleShift',
+    canActivate: [requireSignedIn],
+    loadComponent: () => import('./features/sessions/session-detail').then((m) => m.SessionDetail),
+  },
+  {
     path: 'wallet',
     title: 'Wallet · CircleShift',
-    loadComponent: placeholder,
-    data: {
-      heading: 'Wallet',
-      summary: 'Your time-credit balance and every entry that changed it.',
-    },
+    canActivate: [requireSignedIn],
+    loadComponent: () => import('./features/wallet/wallet-page').then((m) => m.WalletPage),
   },
   {
     path: 'moderation',

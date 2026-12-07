@@ -4,7 +4,7 @@ import { firstValueFrom } from 'rxjs';
 
 import type { PostKind } from '../posts/posts.api';
 
-export const EXCHANGE_STATUSES = ['proposed', 'accepted', 'declined', 'expired', 'cancelled'] as const;
+export const EXCHANGE_STATUSES = ['proposed', 'accepted', 'scheduled', 'completed', 'declined', 'expired', 'cancelled'] as const;
 export const EXCHANGE_ROLES = ['received', 'sent'] as const;
 export const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
 

@@ -304,7 +304,7 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_exchanges_session_minutes", "session_minutes BETWEEN 15 AND 180");
 
-                            t.HasCheckConstraint("ck_exchanges_status", "status IN ('proposed', 'accepted', 'declined', 'expired', 'cancelled', 'scheduled')");
+                            t.HasCheckConstraint("ck_exchanges_status", "status IN ('proposed', 'accepted', 'declined', 'expired', 'cancelled', 'scheduled', 'completed')");
 
                             t.HasCheckConstraint("ck_exchanges_version", "version >= 1");
                         });
@@ -359,11 +359,11 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_exchange_events_first", "(version = 1) = (from_status IS NULL)");
 
-                            t.HasCheckConstraint("ck_exchange_events_from_status", "from_status IS NULL OR from_status IN ('proposed', 'accepted', 'declined', 'expired', 'cancelled', 'scheduled')");
+                            t.HasCheckConstraint("ck_exchange_events_from_status", "from_status IS NULL OR from_status IN ('proposed', 'accepted', 'declined', 'expired', 'cancelled', 'scheduled', 'completed')");
 
                             t.HasCheckConstraint("ck_exchange_events_reason_length", "char_length(reason) <= 300");
 
-                            t.HasCheckConstraint("ck_exchange_events_to_status", "to_status IN ('proposed', 'accepted', 'declined', 'expired', 'cancelled', 'scheduled')");
+                            t.HasCheckConstraint("ck_exchange_events_to_status", "to_status IN ('proposed', 'accepted', 'declined', 'expired', 'cancelled', 'scheduled', 'completed')");
                         });
                 });
 
