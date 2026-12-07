@@ -89,6 +89,7 @@ flowchart LR
 - [Personas](docs/product/personas.md) and permission summary
 - [Exchange lifecycle](docs/domain/exchange-lifecycle.md): states, time-credit settlement and time zones
 - [Scheduling walkthrough](docs/exchanges/scheduling-walkthrough.md): inviting, answering and time-zone conversion examples with the demo members
+- [Time credits](docs/wallet/credits-and-settlement.md): bootstrap credits, settlement math, ledger diagrams, a worked example checked by a test and audit queries
 - [ADR 0001](docs/adr/0001-angular-dotnet-modular-monolith.md): Angular front end and a modular ASP.NET Core monolith
 - [Development setup](docs/setup/dev-setup.md): toolchains, local services, migrations, seed and checks
 - [Design tokens](docs/design/design-tokens.md): colors with measured contrast, spacing, type and focus rules

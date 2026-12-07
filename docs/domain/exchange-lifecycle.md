@@ -52,6 +52,7 @@ For a session of `d` minutes between provider `P` and recipient `R`, settlement 
 - A session can be settled only once: `credit_journals` has a unique `session_id`, and each journal has each posting type (`spend`, `earn`) once. Settlement happens inside the confirming transaction (both members and the session row locked); a repeated confirmation or a rerun of the `settle-sessions` recovery job finds the journal and posts nothing.
 - The database checks every journal when the transaction commits (a deferred constraint trigger): at least two entries adding up to zero, a settlement moving exactly the completed session's minutes from the learner (`spend`) to the provider (`earn`), and a bootstrap grant crediting its grantee from the community pool (`issue`, the only entry without a member). Journals and entries are never updated or deleted.
 - A recipient's balance cannot go below zero. New members get an explicit `bootstrap_grant` journal (labelled in the wallet history), never a hidden starting balance.
+- Worked example, wallet fields and audit queries: [time credits](../wallet/credits-and-settlement.md).
 
 ## What the API implements so far
 

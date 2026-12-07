@@ -196,7 +196,9 @@ from each slug or handle. See [demo profiles](../../docs/product/demo-profiles.m
   minutes from the learner to the provider; one labelled `bootstrap_grant` per
   member). `dotnet run -- settle-sessions` settles any completed session that
   is missing its journal; it is safe to run repeatedly or in parallel. See
-  [exchange lifecycle](../../docs/domain/exchange-lifecycle.md).
+  [exchange lifecycle](../../docs/domain/exchange-lifecycle.md) and
+  [time credits](../../docs/wallet/credits-and-settlement.md) (settlement
+  math, worked example, ledger audit queries).
 
 ## Health routes
 
