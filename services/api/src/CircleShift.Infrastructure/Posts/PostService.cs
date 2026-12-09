@@ -6,6 +6,7 @@ using CircleShift.Domain;
 using CircleShift.Domain.Members;
 using CircleShift.Domain.Posts;
 using CircleShift.Domain.Skills;
+using CircleShift.Infrastructure.Embeddings;
 using CircleShift.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -49,6 +50,11 @@ public sealed class PostService(CircleShiftDbContext db, IClock clock, ILogger<P
         }
 
         db.Posts.Add(post);
+        if (publish)
+        {
+            await EmbeddingOutbox.EnqueueAsync(db, post, now, cancellationToken);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Member {AuthorId} created {Status} post {PostId}", authorId, post.Status.ToName(), post.Id);
         return await RequireOwnViewAsync(authorId, post.Id, cancellationToken);
@@ -58,7 +64,13 @@ public sealed class PostService(CircleShiftDbContext db, IClock clock, ILogger<P
     {
         var post = await RequireOwnAsync(authorId, postId, cancellationToken);
         var skill = await RequireSkillAsync(draft.SkillSlug, cancellationToken);
-        post.Edit(expectedVersion, draft.ToContent(skill.Id), clock.UtcNow);
+        var now = clock.UtcNow;
+        post.Edit(expectedVersion, draft.ToContent(skill.Id), now);
+        if (post.Status == PostStatus.Published)
+        {
+            await EmbeddingOutbox.EnqueueAsync(db, post, now, cancellationToken);
+        }
+
         await SaveAsync(cancellationToken);
         return await RequireOwnViewAsync(authorId, post.Id, cancellationToken);
     }
@@ -67,7 +79,9 @@ public sealed class PostService(CircleShiftDbContext db, IClock clock, ILogger<P
     {
         var post = await RequireOwnAsync(authorId, postId, cancellationToken);
         await RequireVisibleAuthorAsync(authorId, cancellationToken);
-        post.Publish(expectedVersion, clock.UtcNow);
+        var now = clock.UtcNow;
+        post.Publish(expectedVersion, now);
+        await EmbeddingOutbox.EnqueueAsync(db, post, now, cancellationToken);
         await SaveAsync(cancellationToken);
         logger.LogInformation("Member {AuthorId} published post {PostId}", authorId, post.Id);
         return await RequireOwnViewAsync(authorId, post.Id, cancellationToken);
@@ -76,7 +90,15 @@ public sealed class PostService(CircleShiftDbContext db, IClock clock, ILogger<P
     public async Task<PostView> ArchiveAsync(Guid authorId, Guid postId, int expectedVersion, CancellationToken cancellationToken = default)
     {
         var post = await RequireOwnAsync(authorId, postId, cancellationToken);
-        post.Archive(expectedVersion, clock.UtcNow);
+        var now = clock.UtcNow;
+        var wasPublished = post.Status == PostStatus.Published;
+        post.Archive(expectedVersion, now);
+        if (wasPublished)
+        {
+            // The worker removes the archived post's vectors.
+            await EmbeddingOutbox.EnqueueAsync(db, post, now, cancellationToken);
+        }
+
         await SaveAsync(cancellationToken);
         logger.LogInformation("Member {AuthorId} archived post {PostId}", authorId, post.Id);
         return await RequireOwnViewAsync(authorId, post.Id, cancellationToken);

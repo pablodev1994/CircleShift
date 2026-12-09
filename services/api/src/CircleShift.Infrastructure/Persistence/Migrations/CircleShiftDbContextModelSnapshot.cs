@@ -367,6 +367,188 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CircleShift.Domain.Matching.EmbeddingJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<string>("ContentHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("content_hash")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("post_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_embedding_jobs");
+
+                    b.HasIndex("NextAttemptAt", "Id")
+                        .HasDatabaseName("ix_embedding_jobs_pending_due")
+                        .HasFilter("status = 'pending'");
+
+                    b.HasIndex("PostId", "ContentHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_embedding_jobs_pending_post_hash")
+                        .HasFilter("status = 'pending'");
+
+                    b.ToTable("embedding_jobs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_embedding_jobs_attempts", "attempts >= 0");
+
+                            t.HasCheckConstraint("ck_embedding_jobs_completed_at", "(status = 'pending') = (completed_at IS NULL)");
+
+                            t.HasCheckConstraint("ck_embedding_jobs_content_hash", "content_hash ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_embedding_jobs_failed_error", "status <> 'failed' OR last_error IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_embedding_jobs_status", "status IN ('pending', 'done', 'skipped', 'failed')");
+                        });
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Matching.MatchFeedback", b =>
+                {
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("post_id");
+
+                    b.Property<Guid>("CandidatePostId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("candidate_post_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ModelVersion")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("model_version");
+
+                    b.Property<int>("Rank")
+                        .HasColumnType("integer")
+                        .HasColumnName("rank");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("reason");
+
+                    b.Property<double>("Score")
+                        .HasColumnType("double precision")
+                        .HasColumnName("score");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Verdict")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("verdict");
+
+                    b.HasKey("MemberId", "PostId", "CandidatePostId")
+                        .HasName("pk_match_feedback");
+
+                    b.HasIndex("CandidatePostId")
+                        .HasDatabaseName("ix_match_feedback_candidate_post_id");
+
+                    b.HasIndex("PostId")
+                        .HasDatabaseName("ix_match_feedback_post_id");
+
+                    b.ToTable("match_feedback", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_match_feedback_model_version", "char_length(model_version) > 0");
+
+                            t.HasCheckConstraint("ck_match_feedback_other_post", "post_id <> candidate_post_id");
+
+                            t.HasCheckConstraint("ck_match_feedback_rank", "rank >= 1");
+
+                            t.HasCheckConstraint("ck_match_feedback_reason", "reason IS NULL OR (verdict = 'not_relevant' AND reason IN ('wrong_skill', 'wrong_level', 'times_dont_fit', 'already_in_touch', 'other'))");
+
+                            t.HasCheckConstraint("ck_match_feedback_score", "score >= 0 AND score <= 1");
+
+                            t.HasCheckConstraint("ck_match_feedback_verdict", "verdict IN ('helpful', 'not_relevant')");
+                        });
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Matching.PostEmbedding", b =>
+                {
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("post_id");
+
+                    b.Property<string>("ModelVersion")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("model_version");
+
+                    b.Property<string>("ContentHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("content_hash")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset>("EmbeddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("embedded_at");
+
+                    b.PrimitiveCollection<float[]>("Vector")
+                        .IsRequired()
+                        .HasColumnType("real[]")
+                        .HasColumnName("vector");
+
+                    b.HasKey("PostId", "ModelVersion")
+                        .HasName("pk_post_embeddings");
+
+                    b.ToTable("post_embeddings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_post_embeddings_content_hash", "content_hash ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_post_embeddings_dimensions", "cardinality(vector) BETWEEN 1 AND 2000");
+
+                            t.HasCheckConstraint("ck_post_embeddings_model_version", "char_length(model_version) > 0");
+                        });
+                });
+
             modelBuilder.Entity("CircleShift.Domain.Members.Member", b =>
                 {
                     b.Property<Guid>("Id")
@@ -905,6 +1087,50 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_exchange_events_exchange");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Matching.EmbeddingJob", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Posts.Post", null)
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_embedding_jobs_post");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Matching.MatchFeedback", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Posts.Post", null)
+                        .WithMany()
+                        .HasForeignKey("CandidatePostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_match_feedback_candidate_post");
+
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_match_feedback_member");
+
+                    b.HasOne("CircleShift.Domain.Posts.Post", null)
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_match_feedback_post");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Matching.PostEmbedding", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Posts.Post", null)
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_post_embeddings_post");
                 });
 
             modelBuilder.Entity("CircleShift.Domain.Members.MemberBlock", b =>

@@ -64,6 +64,11 @@ const PAGE_SIZE = 20;
                   @if (post.status !== 'archived') {
                     <a [routerLink]="['/board', post.id, 'edit']" [attr.aria-label]="'Edit ' + post.title">Edit</a>
                   }
+                  @if (post.status === 'published') {
+                    <a [routerLink]="['/matches']" [queryParams]="{ post: post.id }">
+                      Find matches<span class="visually-hidden"> for {{ post.title }}</span>
+                    </a>
+                  }
                   @if (post.status === 'draft') {
                     <button type="button" class="button-secondary" [disabled]="busy()" (click)="publish(post)">
                       Publish<span class="visually-hidden"> {{ post.title }}</span>

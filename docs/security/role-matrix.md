@@ -97,6 +97,9 @@ gets it, so a forgotten attribute fails closed.
 | POST | `/api/v1/exchanges/{exchangeId}/cancel` | `exchanges.participate` |
 | GET | `/api/v1/exchanges/{exchangeId}/events` | signed-in adult |
 | GET | `/api/v1/exchanges/{exchangeId}/slot-suggestions` | signed-in adult |
+| GET | `/api/v1/matches` | signed-in adult |
+| PUT | `/api/v1/matches/{postId}/feedback/{candidatePostId}` | signed-in adult |
+| DELETE | `/api/v1/matches/{postId}/feedback/{candidatePostId}` | signed-in adult |
 | GET | `/api/v1/sessions` | signed-in adult |
 | GET | `/api/v1/sessions/{sessionId}` | signed-in adult |
 | POST | `/api/v1/sessions` | `exchanges.participate` |

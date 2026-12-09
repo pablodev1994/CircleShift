@@ -6,6 +6,7 @@ using CircleShift.Domain.Accounts;
 using CircleShift.Infrastructure;
 using CircleShift.Infrastructure.Accounts;
 using CircleShift.Infrastructure.Credits;
+using CircleShift.Infrastructure.Embeddings;
 using CircleShift.Infrastructure.Persistence;
 using CircleShift.Infrastructure.Seeding;
 using Microsoft.AspNetCore.Mvc;
@@ -19,6 +20,7 @@ var redis = builder.Configuration.GetConnectionString("Redis")
     ?? throw new InvalidOperationException("ConnectionStrings:Redis is not configured.");
 
 builder.Services.AddCircleShiftInfrastructure(postgres);
+builder.Services.AddCircleShiftEmbeddings(builder.Configuration);
 builder.Services.AddCircleShiftAuth(builder.Configuration);
 builder.Services
     .AddControllers(options =>
@@ -121,6 +123,24 @@ if (args is ["settle-sessions"])
     var posted = await scope.ServiceProvider.GetRequiredService<SettlementService>().SettleOutstandingAsync();
     Console.WriteLine($"Sessions settled: {posted}");
     return 0;
+}
+
+// `dotnet run -- reembed` queues every published post without a vector of
+// its current text under the configured embedding model (after switching
+// models, or after jobs failed for good), then works the queue until it is
+// empty or the model stops answering. Safe to run any number of times.
+if (args is ["reembed"])
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var refresher = scope.ServiceProvider.GetRequiredService<EmbeddingRefresher>();
+    var queued = await refresher.EnqueueMissingAsync();
+    var result = await refresher.DrainAsync();
+    Console.WriteLine(
+        $"Model: {scope.ServiceProvider.GetRequiredService<CircleShift.Application.Abstractions.IEmbeddingProvider>().ModelVersion}; " +
+        $"jobs queued: {queued}; embedded: {result.Embedded}; reused: {result.Reused}; skipped: {result.Skipped}; " +
+        $"vectors removed: {result.Removed}; to retry: {result.Retried}; failed: {result.Failed}" +
+        (result.Error is null ? string.Empty : $"; last error: {result.Error}"));
+    return result.Retried + result.Failed > 0 ? 2 : 0;
 }
 
 app.UseExceptionHandler();

@@ -78,7 +78,7 @@ flowchart LR
 | Week 2 | **Accounts, permissions & profile privacy** — Add member profiles, roles and authorization policies, add Angular onboarding, profile editor and visibility and block API | ✅ Done |
 | Week 3 | **Offers, requests, availability & invitations** — Add skill catalog, offers, requests and Angular feed, add IANA availability windows, exchange states and slot suggestions, add Angular invitation panel and weekly availability editor | ✅ Done |
 | Week 4 | **Session confirmation & time-credit ledger** — Add session confirmations and credit journal models, add idempotent time-credit settlement and wallet history | ✅ Done |
-| Week 5 | **Semantic matching & explained ranking** — Add hard filters, keyword baseline and Angular match cards, add embedding provider adapter with mock fallback and re-embedding worker, add compare-match drawer and ranking feedback | Planned |
+| Week 5 | **Semantic matching & explained ranking** — Add hard filters, keyword baseline and Angular match cards, add embedding provider adapter with mock fallback and re-embedding worker, add compare-match drawer and ranking feedback | ✅ Done |
 | Week 6 | **Real-time messaging & first staging** — Add conversations, messages and authenticated SignalR hub, add cursor history, outbox delivery and Angular message thread | Planned |
 | Week 7 | **Safety moderation, circles & analytics** — Add reports, moderation cases, appeals and moderator queue, add circles, event reservations and aggregate metrics, add Angular circle event page and activity dashboard | Planned |
 | Week 8 | **Security, observability & release** — Audit block checks and add metrics, logs and traces, run security and concurrency checks and rehearse restore, finalize acceptance matrix, demo seed and changelog, ship HTTPS demo and verify SignalR reverse proxy | Planned |
@@ -95,6 +95,7 @@ flowchart LR
 - [Design tokens](docs/design/design-tokens.md): colors with measured contrast, spacing, type and focus rules
 - [Demo profiles and skill catalog](docs/product/demo-profiles.md): fictional adult demo members and the canonical skills
 - [ADR 0002](docs/adr/0002-account-lifecycle.md): account lifecycle — joining, sessions, roles over time and leaving
+- [ADR 0003](docs/adr/0003-match-ranking.md): match eligibility filters, score formula and reason codes
 - [Privacy controls](docs/security/privacy-controls.md): profile visibility, blocking and where the API enforces them
 - [Role matrix](docs/security/role-matrix.md): permissions per role and access per endpoint, checked by a test
 

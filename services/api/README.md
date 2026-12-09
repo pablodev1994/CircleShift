@@ -31,6 +31,7 @@ dotnet run --project src/CircleShift.Api   # http://localhost:5080
 dotnet run --project src/CircleShift.Api -- seed                  # canonical skill catalog
 dotnet run --project src/CircleShift.Api -- seed --demo-members   # plus fictional demo members, persona roles and demo weekly availability (Development only)
 dotnet run --project src/CircleShift.Api -- bootstrap-admin <email> # first admin; refused once one exists
+dotnet run --project src/CircleShift.Api -- reembed               # queue posts missing a current vector, then embed them (exit 2 if the model failed)
 ```
 
 Set `CIRCLESHIFT_DEMO_PASSWORD` (12+ characters) when seeding to also create
@@ -199,6 +200,58 @@ from each slug or handle. See [demo profiles](../../docs/product/demo-profiles.m
   [exchange lifecycle](../../docs/domain/exchange-lifecycle.md) and
   [time credits](../../docs/wallet/credits-and-settlement.md) (settlement
   math, worked example, ledger audit queries).
+
+## Matches
+
+- `GET /api/v1/matches?postId=&limit=` (signed-in adult) ranks other members'
+  published posts that complement one of the caller's own published posts:
+  offers for a request, requests for an offer, in the same skill category.
+  Someone else's post is 404 `matches.post_not_found`, a draft or archived
+  post 409 `matches.post_not_published`, a missing `postId` 422
+  `matches.post_required`, `limit` outside 1–20 422 `matches.limit_invalid`.
+- Hard filters run before scoring: hidden authors and blocks in either
+  direction are excluded in the query; when both members list languages they
+  must share one. At most 200 candidates are scored.
+- `score = 0.55 × compatibility + 0.25 × reciprocal + 0.20 × availability`
+  (keyword baseline `keyword-v1`; see
+  [ADR 0003](../../docs/adr/0003-match-ranking.md)). Each item has the
+  candidate `post`, `score`, `components` and `reasons` (`code` plus
+  `skills`/`keywords`/`languages`) and `similaritySource`; the response adds
+  `weights`, `modelVersion`, `embeddingModel`, `eligible` and a `disclaimer`.
+  Each item also carries the caller's own `feedback` (`verdict`, `reason`)
+  or `null`.
+- `PUT /api/v1/matches/{postId}/feedback/{candidatePostId}`
+  `{ "verdict": "helpful" | "not_relevant", "reason": null | "wrong_skill" | "wrong_level" | "times_dont_fit" | "already_in_touch" | "other" }`
+  records whether a suggestion was useful (reasons only with `not_relevant`,
+  else 422 `matches.feedback_reason_invalid`; unknown verdict 422
+  `matches.feedback_verdict_invalid`). The suggested post must pass every hard
+  filter now, else 404 `matches.candidate_not_found`. The answer includes the
+  stored `modelVersion`, `score`, `rank` and `changed` (false when the same
+  verdict was repeated). `DELETE` on the same path withdraws it (204, also when
+  there was none). Feedback never changes the ranking (ADR 0003, section 7).
+
+### Embeddings
+
+Post text is embedded asynchronously: post changes write an `embedding_jobs`
+outbox row, and a worker inside the API stores vectors in `post_embeddings`.
+Matches use a stored vector only while it was made from the post's current
+text under the configured model, and fall back to keywords per pair otherwise
+(ADR 0003, section 6). Settings (`Embeddings__*` environment variables):
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `Provider` | `mock` | `mock` (deterministic, offline) or `http` (OpenAI-compatible `/embeddings`) |
+| `BaseUrl`, `Model`, `ApiKey` | — | `http` only; e.g. `http://127.0.0.1:11434/v1/` for a local Ollama. Keep the key out of the repo |
+| `Dimensions` | 256 | Vector length; must match the model |
+| `RequestDimensions` | false | Also send `dimensions` (models that can shorten vectors) |
+| `TimeoutSeconds` | 10 | Per model request |
+| `DailyTextLimit` | 2000 | `http` only: texts per UTC day per process; 0 = no limit |
+| `BatchSize` | 16 | Jobs per worker round and texts per request |
+| `WorkerIntervalSeconds` | 10 | 0 turns the background worker off |
+| `LeaseSeconds` / `MaxAttempts` | 300 / 5 | Claim lease; attempts before a job is marked failed |
+
+Bad settings stop the API at startup. Switching `Model` or `Dimensions`
+starts a new vector space: run `reembed` to fill it; old vectors are ignored.
 
 ## Health routes
 
