@@ -27,7 +27,7 @@ public static class ApiErrors
     public static int StatusFor(string code) => code switch
     {
         _ when code.EndsWith(".not_found", StringComparison.Ordinal) => StatusCodes.Status404NotFound,
-        "exchange.post_not_found" or "matches.post_not_found" => StatusCodes.Status404NotFound,
+        "exchange.post_not_found" or "matches.post_not_found" or "matches.candidate_not_found" => StatusCodes.Status404NotFound,
         "account.email_taken" or "role.already_open" or "role.already_verified" or "role.revoked" or "role.admin_exists" or "role.last_admin"
             or "post.stale_version" or "post.invalid_transition" or "post.not_editable" or "post.profile_hidden" or "post.limit_reached"
             or "exchange.stale_version" or "exchange.invalid_transition" or "exchange.expired" or "exchange.already_open"

@@ -127,6 +127,33 @@ a cache — eligibility is always re-applied when reading.
   compared — never who is eligible, and never the reasons, which still name
   only keywords both posts contain.
 
+### 7. AI labels, compare drawer and ranking feedback (addendum, session 5)
+
+- **Labels.** In the web app a suggestion whose text was compared with
+  vectors (`similaritySource = embedding`) carries an "AI-assisted
+  suggestion" label; keyword-only suggestions carry none. The compare drawer
+  names the embedding model and says that eligibility came from the rules,
+  not the model.
+- **Compare drawer.** Both posts side by side (public fields only) and the
+  score factor by factor — component, weight and weight × component — so the
+  rows add up to the shown score. Availability stays a 0–100 % share without
+  times.
+- **Feedback.** `PUT /api/v1/matches/{postId}/feedback/{candidatePostId}`
+  stores `helpful` or `not_relevant` with an optional reason from a closed
+  list (`wrong_skill`, `wrong_level`, `times_dont_fit`, `already_in_touch`,
+  `other`) — no free text, so nothing personal is collected.
+  `match_feedback` keeps one row per member, own post and suggested post
+  with the ranking version used for that item (`semantic-v1+<model>` or
+  `keyword-v1`), its score and its 1-based rank among all eligible
+  candidates; repeating the same verdict keeps the first snapshot.
+  `DELETE` withdraws it.
+- **Feedback can't widen eligibility.** Before storing, the full ranking is
+  rebuilt with every hard filter; a post that is not in it (blocked either
+  way, hidden author, other category, unknown) answers one 404
+  `matches.candidate_not_found`. Feedback is evaluation data for the held-out
+  re-evaluation (week 7) and never reorders, rescores or filters the list. A
+  member's verdicts are shown back only to them.
+
 ## Consequences
 
 - Blocking someone, hiding a profile or removing a shared language removes

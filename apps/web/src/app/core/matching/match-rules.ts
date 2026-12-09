@@ -1,5 +1,5 @@
 import type { PostKind } from '../posts/posts.api';
-import type { MatchReason } from './matches.api';
+import type { Match, MatchComponents, MatchFeedbackReason, MatchReason } from './matches.api';
 
 /** Mirrors `MatchService` limits; the API still decides. */
 export const MATCH_LIMITS = { default: 10, max: 20 } as const;
@@ -74,6 +74,71 @@ export function matchProblem(code: string, message: string): string {
       return 'That post is not one of yours, or it no longer exists. Pick one of your published posts below.';
     case 'matches.post_not_published':
       return 'Matches are found for published posts. Publish this post from “Your posts” first.';
+    default:
+      return message;
+  }
+}
+
+/** One line of the score breakdown in the compare drawer. */
+export interface ScoreRow {
+  readonly key: keyof MatchComponents;
+  readonly label: string;
+  /** The component for this match, 0–1. */
+  readonly value: number;
+  /** Its weight in the ranking formula, 0–1. */
+  readonly weight: number;
+  /** weight × value: how much of the 0–1 score this factor adds. */
+  readonly adds: number;
+}
+
+const COMPONENT_LABELS: Readonly<Record<keyof MatchComponents, string>> = {
+  compatibility: 'Skills and words fit',
+  reciprocal: 'You could help them back',
+  availability: 'Weekly times overlap',
+};
+
+const COMPONENT_ORDER: readonly (keyof MatchComponents)[] = ['compatibility', 'reciprocal', 'availability'];
+
+/**
+ * The formula behind a score, factor by factor: the rows' `adds` sum to the
+ * score (up to the API's four-decimal rounding).
+ */
+export function scoreRows(components: MatchComponents, weights: MatchComponents): readonly ScoreRow[] {
+  return COMPONENT_ORDER.map((key) => {
+    const value = Number.isFinite(components[key]) ? Math.min(Math.max(components[key], 0), 1) : 0;
+    const weight = weights[key];
+    return { key, label: COMPONENT_LABELS[key], value, weight, adds: Math.round(weight * value * 10000) / 10000 };
+  });
+}
+
+/** True when an AI model (text embeddings) took part in scoring this suggestion. */
+export function isAiAssisted(match: Pick<Match, 'similaritySource'>): boolean {
+  return match.similaritySource === 'embedding';
+}
+
+/** How the two post texts were compared, in words, naming the model when one was used. */
+export function similarityText(match: Pick<Match, 'similaritySource'>, embeddingModel: string): string {
+  return isAiAssisted(match)
+    ? `AI-assisted: the two post texts were compared by meaning with the model ${embeddingModel}. Eligibility was decided by the rules above, never by the model.`
+    : 'No AI used: the two post texts were compared by the words they share.';
+}
+
+export const FEEDBACK_REASON_LABELS: Readonly<Record<MatchFeedbackReason, string>> = {
+  wrong_skill: 'Not the skill I need',
+  wrong_level: 'Wrong level for me',
+  times_dont_fit: 'Our times don’t fit',
+  already_in_touch: 'We’re already in touch',
+  other: 'Something else',
+};
+
+/** Friendly texts for the feedback endpoint's errors. */
+export function feedbackProblem(code: string, message: string): string {
+  switch (code) {
+    case 'matches.candidate_not_found':
+      return 'This suggestion is no longer available. Reload the page to see the current matches.';
+    case 'matches.post_not_found':
+    case 'matches.post_not_published':
+      return matchProblem(code, message);
     default:
       return message;
   }

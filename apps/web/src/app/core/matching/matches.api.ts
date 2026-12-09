@@ -30,18 +30,50 @@ export interface MatchComponents {
   readonly availability: number;
 }
 
+/** `embedding`: post texts compared by the embedding model (AI-assisted); `keyword`: shared words only. */
+export type SimilaritySource = 'embedding' | 'keyword';
+
+export const MATCH_VERDICTS = ['helpful', 'not_relevant'] as const;
+
+export type MatchVerdict = (typeof MATCH_VERDICTS)[number];
+
+/** Mirrors `MatchFeedbackReasons`; only for `not_relevant`. */
+export const MATCH_FEEDBACK_REASONS = ['wrong_skill', 'wrong_level', 'times_dont_fit', 'already_in_touch', 'other'] as const;
+
+export type MatchFeedbackReason = (typeof MATCH_FEEDBACK_REASONS)[number];
+
+/** The caller's own verdict on one suggestion; nobody else sees it. */
+export interface MatchFeedbackState {
+  readonly verdict: MatchVerdict;
+  readonly reason: MatchFeedbackReason | null;
+}
+
+export interface MatchFeedbackResult extends MatchFeedbackState {
+  readonly postId: string;
+  readonly candidatePostId: string;
+  readonly modelVersion: string;
+  readonly score: number;
+  readonly rank: number;
+  readonly updatedAt: string;
+  readonly changed: boolean;
+}
+
 export interface Match {
   /** The other member's published post; invitations go to it. */
   readonly post: Post;
   readonly score: number;
   readonly components: MatchComponents;
   readonly reasons: readonly MatchReason[];
+  readonly similaritySource: SimilaritySource | string;
+  readonly feedback: MatchFeedbackState | null;
 }
 
 export interface MatchResults {
   /** The caller's own post the matches are for. */
   readonly post: Post;
   readonly modelVersion: string;
+  /** The configured embedding model, used for items whose `similaritySource` is `embedding`. */
+  readonly embeddingModel: string;
   readonly weights: MatchComponents;
   readonly disclaimer: string;
   /** Candidates that passed every hard filter (visibility, blocks, languages). */
@@ -60,5 +92,22 @@ export class MatchesApi {
       params = params.set('limit', String(limit));
     }
     return firstValueFrom(this.http.get<MatchResults>('/api/v1/matches', { params }));
+  }
+
+  /** `PUT /api/v1/matches/{postId}/feedback/{candidatePostId}`: replaces the caller's verdict. */
+  setFeedback(postId: string, candidatePostId: string, feedback: MatchFeedbackState): Promise<MatchFeedbackResult> {
+    return firstValueFrom(
+      this.http.put<MatchFeedbackResult>(`/api/v1/matches/${encodeURIComponent(postId)}/feedback/${encodeURIComponent(candidatePostId)}`, {
+        verdict: feedback.verdict,
+        reason: feedback.reason,
+      }),
+    );
+  }
+
+  /** `DELETE …/feedback/{candidatePostId}`: withdraws the verdict; harmless when there is none. */
+  async removeFeedback(postId: string, candidatePostId: string): Promise<void> {
+    await firstValueFrom(
+      this.http.delete(`/api/v1/matches/${encodeURIComponent(postId)}/feedback/${encodeURIComponent(candidatePostId)}`),
+    );
   }
 }

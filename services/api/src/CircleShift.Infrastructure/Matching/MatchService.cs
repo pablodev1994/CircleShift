@@ -43,6 +43,139 @@ public sealed class MatchService(CircleShiftDbContext db, IClock clock, IEmbeddi
             throw new DomainException("matches.limit_invalid", $"Ask for 1-{MaxLimit} matches.");
         }
 
+        var ranking = await RankAsync(memberId, postId, cancellationToken);
+        var ranked = ranking.Items.Take(take).ToList();
+        var shownIds = ranked.Select(match => match.Post.Id).ToList();
+        var feedback = await db.MatchFeedback.AsNoTracking()
+            .Where(item => item.MemberId == memberId && item.PostId == postId && shownIds.Contains(item.CandidatePostId))
+            .ToDictionaryAsync(item => item.CandidatePostId, cancellationToken);
+        ranked = [.. ranked.Select(match => feedback.TryGetValue(match.Post.Id, out var given)
+            ? match with { Feedback = new MatchFeedbackView(given.Verdict.ToName(), given.Reason) }
+            : match)];
+
+        var semanticCount = ranked.Count(match => match.SimilaritySource == SimilaritySources.Embedding);
+        logger.LogInformation(
+            "Ranked {Count} of {Eligible} eligible candidates for post {PostId} of member {MemberId} ({Semantic} by embedding similarity)",
+            ranked.Count,
+            ranking.Items.Count,
+            postId,
+            memberId,
+            semanticCount);
+
+        return new MatchResults(
+            ranking.Post,
+            semanticCount > 0 ? SemanticVersion() : KeywordBaseline.ModelVersion,
+            embeddings.ModelVersion,
+            ranking.Items.Count,
+            ranked);
+    }
+
+    /// <summary>
+    /// Records the caller's verdict on one suggestion for their own post. The
+    /// suggested post must still pass every hard filter right now — the same
+    /// ranking as <see cref="ForPostAsync"/> is rebuilt and the post looked up
+    /// in it — so feedback can't be left on hidden, blocked or ineligible
+    /// posts, and every such case answers the same 404. The ranking version,
+    /// score and rank are stored with the verdict; repeating the same verdict
+    /// keeps the first snapshot. Feedback never changes the ranking itself.
+    /// </summary>
+    public async Task<MatchFeedbackResult> SetFeedbackAsync(
+        Guid memberId,
+        Guid postId,
+        Guid candidatePostId,
+        string? verdictName,
+        string? reason,
+        CancellationToken cancellationToken = default)
+    {
+        if (!MatchVerdictNames.TryParse(verdictName, out var verdict))
+        {
+            throw new DomainException(
+                "matches.feedback_verdict_invalid",
+                $"Say whether the suggestion was {MatchVerdictNames.Helpful} or {MatchVerdictNames.NotRelevant}.");
+        }
+
+        reason = MatchFeedbackReasons.Normalize(verdict, reason);
+        var ranking = await RankAsync(memberId, postId, cancellationToken);
+        var index = ranking.Items.ToList().FindIndex(match => match.Post.Id == candidatePostId);
+        if (index < 0)
+        {
+            throw new DomainException("matches.candidate_not_found", "That post is not among the current suggestions for your post.");
+        }
+
+        var match = ranking.Items[index];
+        var modelVersion = match.SimilaritySource == SimilaritySources.Embedding ? SemanticVersion() : KeywordBaseline.ModelVersion;
+        var now = clock.UtcNow;
+        var existing = await FindFeedbackAsync(memberId, postId, candidatePostId, cancellationToken);
+        bool changed;
+        if (existing is null)
+        {
+            existing = MatchFeedback.Create(memberId, postId, candidatePostId, verdict, reason, modelVersion, match.Score, index + 1, now);
+            db.MatchFeedback.Add(existing);
+            changed = true;
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                // Another request recorded a verdict for the same pair first; apply ours on top of it.
+                db.Entry(existing).State = EntityState.Detached;
+                existing = await FindFeedbackAsync(memberId, postId, candidatePostId, cancellationToken)
+                    ?? throw new InvalidOperationException("Match feedback vanished after a conflicting insert.");
+                changed = existing.Update(verdict, reason, modelVersion, match.Score, index + 1, now);
+                await db.SaveChangesAsync(cancellationToken);
+            }
+        }
+        else
+        {
+            changed = existing.Update(verdict, reason, modelVersion, match.Score, index + 1, now);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        logger.LogInformation(
+            "Match feedback {Verdict} from member {MemberId} on candidate {CandidatePostId} for post {PostId} (rank {Rank}, changed {Changed})",
+            existing.Verdict.ToName(),
+            memberId,
+            candidatePostId,
+            postId,
+            existing.Rank,
+            changed);
+        return new MatchFeedbackResult(
+            postId,
+            candidatePostId,
+            existing.Verdict.ToName(),
+            existing.Reason,
+            existing.ModelVersion,
+            existing.Score,
+            existing.Rank,
+            existing.UpdatedAt,
+            changed);
+    }
+
+    /// <summary>Withdraws the caller's verdict; removing one that isn't there is a no-op.</summary>
+    public async Task<bool> RemoveFeedbackAsync(Guid memberId, Guid postId, Guid candidatePostId, CancellationToken cancellationToken = default)
+    {
+        var existing = await FindFeedbackAsync(memberId, postId, candidatePostId, cancellationToken);
+        if (existing is null)
+        {
+            return false;
+        }
+
+        db.MatchFeedback.Remove(existing);
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    private Task<MatchFeedback?> FindFeedbackAsync(Guid memberId, Guid postId, Guid candidatePostId, CancellationToken cancellationToken) =>
+        db.MatchFeedback.SingleOrDefaultAsync(
+            item => item.MemberId == memberId && item.PostId == postId && item.CandidatePostId == candidatePostId,
+            cancellationToken);
+
+    private string SemanticVersion() => $"{MatchScore.SemanticModelVersion}+{embeddings.ModelVersion}";
+
+    /// <summary>Every eligible candidate for the caller's published post, best first.</summary>
+    private async Task<Ranking> RankAsync(Guid memberId, Guid postId, CancellationToken cancellationToken)
+    {
         var own = await db.Posts.AsNoTracking()
             .SingleOrDefaultAsync(post => post.Id == postId && post.AuthorId == memberId, cancellationToken)
             ?? throw new DomainException("matches.post_not_found", "No post of yours with this id.");
@@ -127,24 +260,9 @@ public sealed class MatchService(CircleShiftDbContext db, IClock clock, IEmbeddi
             .OrderByDescending(match => match.Score)
             .ThenByDescending(match => match.Post.PublishedAt)
             .ThenBy(match => match.Post.Id)
-            .Take(take)
             .ToList();
 
-        var semanticCount = ranked.Count(match => match.SimilaritySource == SimilaritySources.Embedding);
-        logger.LogInformation(
-            "Ranked {Count} of {Eligible} eligible candidates for post {PostId} of member {MemberId} ({Semantic} by embedding similarity)",
-            ranked.Count,
-            eligible.Count,
-            own.Id,
-            memberId,
-            semanticCount);
-
-        return new MatchResults(
-            ToView(own, me.DisplayName, ownSkill),
-            semanticCount > 0 ? $"{MatchScore.SemanticModelVersion}+{embeddings.ModelVersion}" : KeywordBaseline.ModelVersion,
-            embeddings.ModelVersion,
-            eligible.Count,
-            ranked);
+        return new Ranking(ToView(own, me.DisplayName, ownSkill), ranked);
     }
 
     /// <summary>
@@ -263,7 +381,25 @@ public sealed record MatchView(
     double Score,
     MatchComponents Components,
     IReadOnlyList<MatchReason> Reasons,
-    string SimilaritySource);
+    string SimilaritySource,
+    MatchFeedbackView? Feedback = null);
+
+/// <summary>The caller's own verdict on a suggestion, shown back to them only.</summary>
+public sealed record MatchFeedbackView(string Verdict, string? Reason);
+
+/// <summary>A stored verdict; <see cref="Changed"/> is false when it repeated the previous one.</summary>
+public sealed record MatchFeedbackResult(
+    Guid PostId,
+    Guid CandidatePostId,
+    string Verdict,
+    string? Reason,
+    string ModelVersion,
+    double Score,
+    int Rank,
+    DateTimeOffset UpdatedAt,
+    bool Changed);
+
+internal sealed record Ranking(PostView Post, IReadOnlyList<MatchView> Items);
 
 /// <summary>
 /// The ranked matches for <see cref="Post"/>; <see cref="Eligible"/> counts

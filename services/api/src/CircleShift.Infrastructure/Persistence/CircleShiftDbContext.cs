@@ -45,6 +45,8 @@ public sealed class CircleShiftDbContext(DbContextOptions<CircleShiftDbContext> 
 
     public DbSet<EmbeddingJob> EmbeddingJobs => Set<EmbeddingJob>();
 
+    public DbSet<MatchFeedback> MatchFeedback => Set<MatchFeedback>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CircleShiftDbContext).Assembly);
 }

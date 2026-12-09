@@ -1,5 +1,16 @@
 import type { MatchReason } from './matches.api';
-import { matchProblem, reasonText, scoreLabel, scorePercent } from './match-rules';
+import {
+  FEEDBACK_REASON_LABELS,
+  feedbackProblem,
+  isAiAssisted,
+  matchProblem,
+  reasonText,
+  scoreLabel,
+  scorePercent,
+  scoreRows,
+  similarityText,
+} from './match-rules';
+import { MATCH_FEEDBACK_REASONS } from './matches.api';
 
 function reason(code: string, values: Partial<MatchReason> = {}): MatchReason {
   return { code, skills: [], keywords: [], languages: [], ...values };
@@ -39,5 +50,29 @@ describe('match rules', () => {
     expect(matchProblem('matches.post_not_published', 'x')).toContain('Publish this post');
     expect(matchProblem('matches.post_not_found', 'x')).toContain('not one of yours');
     expect(matchProblem('other', 'Server says no')).toBe('Server says no');
+  });
+
+  it('breaks a score into weighted factors that add up to it', () => {
+    const weights = { compatibility: 0.55, reciprocal: 0.25, availability: 0.2 };
+    const rows = scoreRows({ compatibility: 0.88, reciprocal: 1, availability: 0.5 }, weights);
+    expect(rows.map((row) => row.key)).toEqual(['compatibility', 'reciprocal', 'availability']);
+    expect(rows.map((row) => row.adds)).toEqual([0.484, 0.25, 0.1]);
+    expect(rows.reduce((sum, row) => sum + row.adds, 0)).toBeCloseTo(0.834, 4);
+    expect(scoreRows({ compatibility: Number.NaN, reciprocal: 2, availability: -1 }, weights).map((row) => row.value)).toEqual([0, 1, 0]);
+  });
+
+  it('labels AI-assisted suggestions and names the model', () => {
+    expect(isAiAssisted({ similaritySource: 'embedding' })).toBeTrue();
+    expect(isAiAssisted({ similaritySource: 'keyword' })).toBeFalse();
+    expect(isAiAssisted({ similaritySource: 'something-new' })).toBeFalse();
+    expect(similarityText({ similaritySource: 'embedding' }, 'http:nomic@768')).toContain('http:nomic@768');
+    expect(similarityText({ similaritySource: 'keyword' }, 'http:nomic@768')).toContain('No AI used');
+  });
+
+  it('has a label for every feedback reason and explains feedback errors', () => {
+    expect(Object.keys(FEEDBACK_REASON_LABELS).sort()).toEqual([...MATCH_FEEDBACK_REASONS].sort());
+    expect(feedbackProblem('matches.candidate_not_found', 'x')).toContain('no longer available');
+    expect(feedbackProblem('matches.post_not_published', 'x')).toContain('Publish this post');
+    expect(feedbackProblem('other', 'Raw message')).toBe('Raw message');
   });
 });

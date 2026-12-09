@@ -218,6 +218,17 @@ from each slug or handle. See [demo profiles](../../docs/product/demo-profiles.m
   candidate `post`, `score`, `components` and `reasons` (`code` plus
   `skills`/`keywords`/`languages`) and `similaritySource`; the response adds
   `weights`, `modelVersion`, `embeddingModel`, `eligible` and a `disclaimer`.
+  Each item also carries the caller's own `feedback` (`verdict`, `reason`)
+  or `null`.
+- `PUT /api/v1/matches/{postId}/feedback/{candidatePostId}`
+  `{ "verdict": "helpful" | "not_relevant", "reason": null | "wrong_skill" | "wrong_level" | "times_dont_fit" | "already_in_touch" | "other" }`
+  records whether a suggestion was useful (reasons only with `not_relevant`,
+  else 422 `matches.feedback_reason_invalid`; unknown verdict 422
+  `matches.feedback_verdict_invalid`). The suggested post must pass every hard
+  filter now, else 404 `matches.candidate_not_found`. The answer includes the
+  stored `modelVersion`, `score`, `rank` and `changed` (false when the same
+  verdict was repeated). `DELETE` on the same path withdraws it (204, also when
+  there was none). Feedback never changes the ranking (ADR 0003, section 7).
 
 ### Embeddings
 

@@ -33,7 +33,71 @@ public sealed class MatchesController(MatchService matches) : ControllerBase
         var results = await matches.ForPostAsync(User.RequireMemberId(), id, limit, cancellationToken);
         return Ok(MatchesResponse.From(results));
     }
+
+    /// <summary>
+    /// Records whether one suggestion for your post was helpful. The suggested
+    /// post must pass every hard filter right now, else 404
+    /// <c>matches.candidate_not_found</c>. Feedback is kept for evaluating the
+    /// ranking and never reorders or filters matches. A new verdict replaces
+    /// the previous one; repeating it changes nothing.
+    /// </summary>
+    [HttpPut("{postId:guid}/feedback/{candidatePostId:guid}")]
+    [ProducesResponseType<MatchFeedbackResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<MatchFeedbackResponse>> SetFeedback(
+        Guid postId,
+        Guid candidatePostId,
+        [FromBody] MatchFeedbackRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await matches.SetFeedbackAsync(
+            User.RequireMemberId(),
+            postId,
+            candidatePostId,
+            request.Verdict,
+            request.Reason,
+            cancellationToken);
+        return Ok(MatchFeedbackResponse.From(result));
+    }
+
+    /// <summary>Withdraws your verdict on a suggestion. Repeating it is harmless.</summary>
+    [HttpDelete("{postId:guid}/feedback/{candidatePostId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> RemoveFeedback(Guid postId, Guid candidatePostId, CancellationToken cancellationToken)
+    {
+        await matches.RemoveFeedbackAsync(User.RequireMemberId(), postId, candidatePostId, cancellationToken);
+        return NoContent();
+    }
 }
+
+public sealed record MatchFeedbackRequest(string? Verdict, string? Reason);
+
+public sealed record MatchFeedbackResponse(
+    Guid PostId,
+    Guid CandidatePostId,
+    string Verdict,
+    string? Reason,
+    string ModelVersion,
+    double Score,
+    int Rank,
+    DateTimeOffset UpdatedAt,
+    bool Changed)
+{
+    public static MatchFeedbackResponse From(MatchFeedbackResult result) => new(
+        result.PostId,
+        result.CandidatePostId,
+        result.Verdict,
+        result.Reason,
+        result.ModelVersion,
+        result.Score,
+        result.Rank,
+        result.UpdatedAt,
+        result.Changed);
+}
+
+public sealed record MatchFeedbackStateResponse(string Verdict, string? Reason);
 
 public sealed record MatchWeightsResponse(double Compatibility, double Reciprocal, double Availability);
 
@@ -48,7 +112,8 @@ public sealed record MatchResponse(
     double Score,
     MatchWeightsResponse Components,
     IReadOnlyList<MatchReasonResponse> Reasons,
-    string SimilaritySource);
+    string SimilaritySource,
+    MatchFeedbackStateResponse? Feedback);
 
 public sealed record MatchesResponse(
     PostResponse Post,
@@ -71,5 +136,6 @@ public sealed record MatchesResponse(
             match.Score,
             new MatchWeightsResponse(match.Components.Compatibility, match.Components.Reciprocal, match.Components.Availability),
             [.. match.Reasons.Select(MatchReasonResponse.From)],
-            match.SimilaritySource))]);
+            match.SimilaritySource,
+            match.Feedback is { } feedback ? new MatchFeedbackStateResponse(feedback.Verdict, feedback.Reason) : null))]);
 }
