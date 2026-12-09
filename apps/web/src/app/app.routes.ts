@@ -67,11 +67,8 @@ export const routes: Routes = [
   {
     path: 'matches',
     title: 'Matches · CircleShift',
-    loadComponent: placeholder,
-    data: {
-      heading: 'Matches',
-      summary: 'Members whose skills complement yours, with the reasons for each match.',
-    },
+    canActivate: [requireSignedIn],
+    loadComponent: () => import('./features/matching/match-list').then((m) => m.MatchList),
   },
   {
     path: 'exchanges',

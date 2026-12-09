@@ -200,6 +200,24 @@ from each slug or handle. See [demo profiles](../../docs/product/demo-profiles.m
   [time credits](../../docs/wallet/credits-and-settlement.md) (settlement
   math, worked example, ledger audit queries).
 
+## Matches
+
+- `GET /api/v1/matches?postId=&limit=` (signed-in adult) ranks other members'
+  published posts that complement one of the caller's own published posts:
+  offers for a request, requests for an offer, in the same skill category.
+  Someone else's post is 404 `matches.post_not_found`, a draft or archived
+  post 409 `matches.post_not_published`, a missing `postId` 422
+  `matches.post_required`, `limit` outside 1–20 422 `matches.limit_invalid`.
+- Hard filters run before scoring: hidden authors and blocks in either
+  direction are excluded in the query; when both members list languages they
+  must share one. At most 200 candidates are scored.
+- `score = 0.55 × compatibility + 0.25 × reciprocal + 0.20 × availability`
+  (keyword baseline `keyword-v1`; see
+  [ADR 0003](../../docs/adr/0003-match-ranking.md)). Each item has the
+  candidate `post`, `score`, `components` and `reasons` (`code` plus
+  `skills`/`keywords`/`languages`); the response adds `weights`,
+  `modelVersion`, `eligible` and a `disclaimer`.
+
 ## Health routes
 
 | Route | Checks | Status codes |
