@@ -50,9 +50,11 @@ rounded to four decimals.
   skill or 0.2 for another skill in the category, plus 0.4 × the Jaccard index
   of the two posts' keywords (title and description, lower-cased, accents
   removed, words of 3+ characters, a short list of filler words dropped),
-  capped at 1. When embeddings arrive this component becomes semantic
-  compatibility; the keyword version stays as the fallback and the baseline
-  for evaluation.
+  capped at 1. When both posts have a stored vector of their current text
+  under the configured embedding model, the Jaccard index is replaced by the
+  cosine similarity of the two vectors (negative values count as 0); see
+  section 6. The keyword version stays as the per-pair fallback and the
+  baseline for evaluation.
 - **Reciprocal** (0 or 1): the candidate's author has a published post asking
   for (or offering) a skill that you offer (or ask for) on one of yours.
 - **Availability**: minutes where both weekly availabilities overlap in the
@@ -81,9 +83,49 @@ characteristics, and nothing ranks by demographics.
 
 ### 5. No stored match cache yet
 
-Matches are computed on request. A `match_candidates` cache, and the
-per-model vector store with content hashes, come with the embedding adapter;
-they will only ever be caches — eligibility is always re-applied when reading.
+Matches are computed on request. A `match_candidates` cache would only ever be
+a cache — eligibility is always re-applied when reading.
+
+### 6. Embeddings (addendum, session 5)
+
+- **Provider port.** `IEmbeddingProvider` (`ModelVersion`, `EmbedAsync`) has
+  two adapters, chosen by the `Embeddings` settings: the deterministic
+  `mock-hash-v1@<dims>` (default; hashed keywords and five-letter prefixes,
+  unit length — no meaning, it lets the pipeline run offline and in CI) and
+  `http:<model>@<dims>`, any OpenAI-compatible `POST /embeddings` endpoint,
+  local (Ollama, llama.cpp, vLLM) or hosted. The HTTP adapter has a timeout,
+  checks every answer (one finite vector of the configured length per text,
+  matched by `index`), maps failures to short codes (`timeout`,
+  `unreachable`, `http_error`, `quota_exceeded`, `invalid_output`) and never
+  logs request or response bodies. A per-UTC-day text budget
+  (`DailyTextLimit`, default 2,000) is checked before each call.
+- **What is embedded.** Only the post's public title and description
+  (`EmbeddingText.ForPost`: trimmed, NFC, `\n` line endings). Profiles,
+  languages, availability and blocks are never sent to a model.
+- **Storage.** `post_embeddings` keeps one vector per post and model version
+  with the SHA-256 of the text it was made from. Vectors are `real[]` and
+  compared in .NET over the bounded candidate set (≤ 200 posts after the hard
+  filters), which needs no database extension. A pgvector column with an ANN
+  index is only worth adding when retrieval itself becomes semantic (beyond
+  the same-category filter); the content hash and model version carry over.
+- **Outbox and worker.** Publishing, editing a published post and archiving
+  write an `embedding_jobs` row in the same transaction as the post change
+  (at most one pending job per post and text). A background worker in the API
+  process (`WorkerIntervalSeconds`, default 10; `reembed` CLI for backfills)
+  claims due jobs with `FOR UPDATE SKIP LOCKED` and a lease, then embeds
+  outside the transaction: jobs for older text are skipped, a vector already
+  made from the same text is reused, archived posts lose their vectors.
+  Model failures retry with backoff (30 s doubling, ≤ 1 h) and give up after
+  `MaxAttempts`, storing only the error code.
+- **Reading.** A match request never calls the model. It uses a vector only
+  if its model version is the configured one and its hash matches the
+  post's current text; otherwise that pair falls back to keywords. Each item
+  reports `similaritySource` (`embedding` or `keyword`); `modelVersion` is
+  `semantic-v1+<embedding model>` when any item used vectors, else
+  `keyword-v1`, and `embeddingModel` names the configured vector space. A
+  model outage, a stale vector or a model switch can only change how text is
+  compared — never who is eligible, and never the reasons, which still name
+  only keywords both posts contain.
 
 ## Consequences
 

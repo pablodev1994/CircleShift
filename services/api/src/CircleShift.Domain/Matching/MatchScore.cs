@@ -20,8 +20,15 @@ public static class MatchScore
     /// <summary>Compatibility credit for a different skill in the same catalog category.</summary>
     public const double SameCategoryCredit = 0.2;
 
-    /// <summary>Compatibility credit for full keyword overlap (scaled by the keyword similarity).</summary>
+    /// <summary>
+    /// Compatibility credit for fully similar post text, scaled by the text
+    /// similarity: embedding similarity when both posts have a current vector,
+    /// otherwise keyword similarity.
+    /// </summary>
     public const double KeywordCredit = 0.4;
+
+    /// <summary>The ranking formula with embedding similarity; reported as <c>semantic-v1+&lt;embedding model&gt;</c>.</summary>
+    public const string SemanticModelVersion = "semantic-v1";
 
     /// <summary>How many sessions' worth of shared time counts as full availability overlap.</summary>
     public const int SessionsForFullAvailability = 3;
@@ -37,7 +44,7 @@ public static class MatchScore
     public static MatchComponents Components(MatchSignals signals)
     {
         ArgumentNullException.ThrowIfNull(signals);
-        var keyword = Clamp(signals.KeywordSimilarity);
+        var text = Clamp(signals.SemanticSimilarity ?? signals.KeywordSimilarity);
         var skill = signals.Skill switch
         {
             SkillRelation.Same => SameSkillCredit,
@@ -45,7 +52,7 @@ public static class MatchScore
             _ => 0,
         };
 
-        var compatibility = Clamp(skill + (KeywordCredit * keyword));
+        var compatibility = Clamp(skill + (KeywordCredit * text));
         var reciprocal = signals.ReciprocalSkills.Count > 0 ? 1 : 0;
         var availability = signals.SessionMinutes <= 0
             ? 0
@@ -118,7 +125,12 @@ public enum SkillRelation
     Same,
 }
 
-/// <summary>What is known about one candidate post relative to the member's own post.</summary>
+/// <summary>
+/// What is known about one candidate post relative to the member's own post.
+/// <see cref="SemanticSimilarity"/> is set only when both posts have a vector of
+/// their current text; it replaces the keyword similarity in the score, while
+/// reasons still name only keywords both posts really share.
+/// </summary>
 public sealed record MatchSignals(
     SkillRelation Skill,
     double KeywordSimilarity,
@@ -126,7 +138,8 @@ public sealed record MatchSignals(
     IReadOnlyList<string> ReciprocalSkills,
     int SharedAvailabilityMinutes,
     int SessionMinutes,
-    IReadOnlyList<string> SharedLanguages);
+    IReadOnlyList<string> SharedLanguages,
+    double? SemanticSimilarity = null);
 
 /// <summary>The normalized components, each in [0, 1].</summary>
 public sealed record MatchComponents(double Compatibility, double Reciprocal, double Availability);

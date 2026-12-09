@@ -31,6 +31,7 @@ dotnet run --project src/CircleShift.Api   # http://localhost:5080
 dotnet run --project src/CircleShift.Api -- seed                  # canonical skill catalog
 dotnet run --project src/CircleShift.Api -- seed --demo-members   # plus fictional demo members, persona roles and demo weekly availability (Development only)
 dotnet run --project src/CircleShift.Api -- bootstrap-admin <email> # first admin; refused once one exists
+dotnet run --project src/CircleShift.Api -- reembed               # queue posts missing a current vector, then embed them (exit 2 if the model failed)
 ```
 
 Set `CIRCLESHIFT_DEMO_PASSWORD` (12+ characters) when seeding to also create
@@ -215,8 +216,31 @@ from each slug or handle. See [demo profiles](../../docs/product/demo-profiles.m
   (keyword baseline `keyword-v1`; see
   [ADR 0003](../../docs/adr/0003-match-ranking.md)). Each item has the
   candidate `post`, `score`, `components` and `reasons` (`code` plus
-  `skills`/`keywords`/`languages`); the response adds `weights`,
-  `modelVersion`, `eligible` and a `disclaimer`.
+  `skills`/`keywords`/`languages`) and `similaritySource`; the response adds
+  `weights`, `modelVersion`, `embeddingModel`, `eligible` and a `disclaimer`.
+
+### Embeddings
+
+Post text is embedded asynchronously: post changes write an `embedding_jobs`
+outbox row, and a worker inside the API stores vectors in `post_embeddings`.
+Matches use a stored vector only while it was made from the post's current
+text under the configured model, and fall back to keywords per pair otherwise
+(ADR 0003, section 6). Settings (`Embeddings__*` environment variables):
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `Provider` | `mock` | `mock` (deterministic, offline) or `http` (OpenAI-compatible `/embeddings`) |
+| `BaseUrl`, `Model`, `ApiKey` | — | `http` only; e.g. `http://127.0.0.1:11434/v1/` for a local Ollama. Keep the key out of the repo |
+| `Dimensions` | 256 | Vector length; must match the model |
+| `RequestDimensions` | false | Also send `dimensions` (models that can shorten vectors) |
+| `TimeoutSeconds` | 10 | Per model request |
+| `DailyTextLimit` | 2000 | `http` only: texts per UTC day per process; 0 = no limit |
+| `BatchSize` | 16 | Jobs per worker round and texts per request |
+| `WorkerIntervalSeconds` | 10 | 0 turns the background worker off |
+| `LeaseSeconds` / `MaxAttempts` | 300 / 5 | Claim lease; attempts before a job is marked failed |
+
+Bad settings stop the API at startup. Switching `Model` or `Dimensions`
+starts a new vector space: run `reembed` to fill it; old vectors are ignored.
 
 ## Health routes
 

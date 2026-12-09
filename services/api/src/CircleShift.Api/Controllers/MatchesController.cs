@@ -43,11 +43,17 @@ public sealed record MatchReasonResponse(string Code, IReadOnlyList<string> Skil
         new(reason.Code, reason.Skills ?? [], reason.Keywords ?? [], reason.Languages ?? []);
 }
 
-public sealed record MatchResponse(PostResponse Post, double Score, MatchWeightsResponse Components, IReadOnlyList<MatchReasonResponse> Reasons);
+public sealed record MatchResponse(
+    PostResponse Post,
+    double Score,
+    MatchWeightsResponse Components,
+    IReadOnlyList<MatchReasonResponse> Reasons,
+    string SimilaritySource);
 
 public sealed record MatchesResponse(
     PostResponse Post,
     string ModelVersion,
+    string EmbeddingModel,
     MatchWeightsResponse Weights,
     string Disclaimer,
     int Eligible,
@@ -56,6 +62,7 @@ public sealed record MatchesResponse(
     public static MatchesResponse From(MatchResults results) => new(
         PostResponse.From(results.Post),
         results.ModelVersion,
+        results.EmbeddingModel,
         new MatchWeightsResponse(MatchScore.CompatibilityWeight, MatchScore.ReciprocalWeight, MatchScore.AvailabilityWeight),
         MatchService.Disclaimer,
         results.Eligible,
@@ -63,5 +70,6 @@ public sealed record MatchesResponse(
             PostResponse.From(match.Post),
             match.Score,
             new MatchWeightsResponse(match.Components.Compatibility, match.Components.Reciprocal, match.Components.Availability),
-            [.. match.Reasons.Select(MatchReasonResponse.From)]))]);
+            [.. match.Reasons.Select(MatchReasonResponse.From)],
+            match.SimilaritySource))]);
 }

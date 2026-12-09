@@ -20,8 +20,12 @@ namespace CircleShift.Infrastructure.Matching;
 /// list languages — at least one shared language. Only then is each candidate
 /// scored with the keyword baseline, reciprocal skills and shared weekly
 /// availability. Scores never add or remove candidates.
+/// Text similarity uses stored embeddings of the configured model when both
+/// posts have a vector of their current text (the request never calls the
+/// model), and the keyword baseline otherwise — so a model outage or a stale
+/// vector only changes how text is compared, never who is eligible.
 /// </summary>
-public sealed class MatchService(CircleShiftDbContext db, IClock clock, ILogger<MatchService> logger)
+public sealed class MatchService(CircleShiftDbContext db, IClock clock, IEmbeddingProvider embeddings, ILogger<MatchService> logger)
 {
     public const int DefaultLimit = 10;
     public const int MaxLimit = 20;
@@ -91,6 +95,8 @@ public sealed class MatchService(CircleShiftDbContext db, IClock clock, ILogger<
             .Where(skill => skillIds.Contains(skill.Id))
             .ToDictionaryAsync(skill => skill.Id, cancellationToken);
 
+        var vectors = await CurrentVectorsAsync([.. eligible, own], cancellationToken);
+        var ownVector = vectors.GetValueOrDefault(own.Id);
         var ownKeywords = KeywordBaseline.Keywords($"{own.Title}\n{own.Body}");
         var ranked = eligible
             .Select(post =>
@@ -98,6 +104,9 @@ public sealed class MatchService(CircleShiftDbContext db, IClock clock, ILogger<
                 var author = authors[post.AuthorId];
                 var skill = skills[post.SkillId];
                 var (similarity, shared) = KeywordBaseline.Compare(ownKeywords, KeywordBaseline.Keywords($"{post.Title}\n{post.Body}"));
+                double? semantic = ownVector is not null && vectors.TryGetValue(post.Id, out var vector) && vector.Length == ownVector.Length
+                    ? EmbeddingText.Similarity(ownVector, vector)
+                    : null;
                 var signals = new MatchSignals(
                     post.SkillId == own.SkillId ? SkillRelation.Same : SkillRelation.SameCategory,
                     similarity,
@@ -105,13 +114,15 @@ public sealed class MatchService(CircleShiftDbContext db, IClock clock, ILogger<
                     reciprocal.TryGetValue(post.AuthorId, out var names) ? names : [],
                     sharedMinutes.GetValueOrDefault(post.AuthorId),
                     own.SessionMinutes,
-                    [.. me.Languages.Intersect(author.Languages, StringComparer.Ordinal).Order(StringComparer.Ordinal)]);
+                    [.. me.Languages.Intersect(author.Languages, StringComparer.Ordinal).Order(StringComparer.Ordinal)],
+                    semantic);
                 var components = MatchScore.Components(signals);
                 return new MatchView(
                     ToView(post, author.DisplayName, skill),
                     MatchScore.Combine(components),
                     components,
-                    MatchScore.Reasons(signals, skill.Name));
+                    MatchScore.Reasons(signals, skill.Name),
+                    semantic is null ? SimilaritySources.Keyword : SimilaritySources.Embedding);
             })
             .OrderByDescending(match => match.Score)
             .ThenByDescending(match => match.Post.PublishedAt)
@@ -119,18 +130,47 @@ public sealed class MatchService(CircleShiftDbContext db, IClock clock, ILogger<
             .Take(take)
             .ToList();
 
+        var semanticCount = ranked.Count(match => match.SimilaritySource == SimilaritySources.Embedding);
         logger.LogInformation(
-            "Ranked {Count} of {Eligible} eligible candidates for post {PostId} of member {MemberId}",
+            "Ranked {Count} of {Eligible} eligible candidates for post {PostId} of member {MemberId} ({Semantic} by embedding similarity)",
             ranked.Count,
             eligible.Count,
             own.Id,
-            memberId);
+            memberId,
+            semanticCount);
 
         return new MatchResults(
             ToView(own, me.DisplayName, ownSkill),
-            KeywordBaseline.ModelVersion,
+            semanticCount > 0 ? $"{MatchScore.SemanticModelVersion}+{embeddings.ModelVersion}" : KeywordBaseline.ModelVersion,
+            embeddings.ModelVersion,
             eligible.Count,
             ranked);
+    }
+
+    /// <summary>
+    /// Stored vectors of the configured model whose text hash still matches
+    /// the post; a vector made from older text is ignored until the worker
+    /// refreshes it.
+    /// </summary>
+    private async Task<Dictionary<Guid, float[]>> CurrentVectorsAsync(IReadOnlyList<Post> posts, CancellationToken cancellationToken)
+    {
+        var ids = posts.Select(post => post.Id).ToList();
+        var model = embeddings.ModelVersion;
+        var stored = await db.PostEmbeddings.AsNoTracking()
+            .Where(embedding => embedding.ModelVersion == model && ids.Contains(embedding.PostId))
+            .ToDictionaryAsync(embedding => embedding.PostId, cancellationToken);
+
+        var current = new Dictionary<Guid, float[]>();
+        foreach (var post in posts)
+        {
+            if (stored.TryGetValue(post.Id, out var embedding)
+                && embedding.ContentHash == EmbeddingText.HashForPost(post.Title, post.Body))
+            {
+                current[post.Id] = embedding.Vector;
+            }
+        }
+
+        return current;
     }
 
     /// <summary>
@@ -217,7 +257,23 @@ public sealed class MatchService(CircleShiftDbContext db, IClock clock, ILogger<
         post.ArchivedAt);
 }
 
-public sealed record MatchView(PostView Post, double Score, MatchComponents Components, IReadOnlyList<MatchReason> Reasons);
+/// <summary>One ranked candidate; <see cref="SimilaritySource"/> says how its text was compared (<see cref="SimilaritySources"/>).</summary>
+public sealed record MatchView(
+    PostView Post,
+    double Score,
+    MatchComponents Components,
+    IReadOnlyList<MatchReason> Reasons,
+    string SimilaritySource);
 
-/// <summary>The ranked matches for <see cref="Post"/>; <see cref="Eligible"/> counts candidates that passed every hard filter.</summary>
-public sealed record MatchResults(PostView Post, string ModelVersion, int Eligible, IReadOnlyList<MatchView> Items);
+/// <summary>
+/// The ranked matches for <see cref="Post"/>; <see cref="Eligible"/> counts
+/// candidates that passed every hard filter. <see cref="ModelVersion"/> is the
+/// ranking actually used, <see cref="EmbeddingModel"/> the configured vector space.
+/// </summary>
+public sealed record MatchResults(PostView Post, string ModelVersion, string EmbeddingModel, int Eligible, IReadOnlyList<MatchView> Items);
+
+public static class SimilaritySources
+{
+    public const string Embedding = "embedding";
+    public const string Keyword = "keyword";
+}

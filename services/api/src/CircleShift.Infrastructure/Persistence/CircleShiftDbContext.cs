@@ -2,6 +2,7 @@ using CircleShift.Domain.Accounts;
 using CircleShift.Domain.Availability;
 using CircleShift.Domain.Credits;
 using CircleShift.Domain.Exchanges;
+using CircleShift.Domain.Matching;
 using CircleShift.Domain.Members;
 using CircleShift.Domain.Posts;
 using CircleShift.Domain.Sessions;
@@ -39,6 +40,10 @@ public sealed class CircleShiftDbContext(DbContextOptions<CircleShiftDbContext> 
     public DbSet<CreditJournal> CreditJournals => Set<CreditJournal>();
 
     public DbSet<CreditEntry> CreditEntries => Set<CreditEntry>();
+
+    public DbSet<PostEmbedding> PostEmbeddings => Set<PostEmbedding>();
+
+    public DbSet<EmbeddingJob> EmbeddingJobs => Set<EmbeddingJob>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CircleShiftDbContext).Assembly);
