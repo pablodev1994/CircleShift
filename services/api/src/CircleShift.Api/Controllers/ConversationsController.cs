@@ -55,6 +55,36 @@ public sealed class ConversationsController(ConversationService conversations) :
     }
 
     /// <summary>
+    /// A page of messages, oldest first. <c>after=N</c> returns what follows
+    /// sequence N (catch-up after a reconnect; <c>hasMore</c> = newer ones
+    /// remain); otherwise the newest messages before <c>before=N</c> (or the
+    /// newest of all; <c>hasMore</c> = older ones remain).
+    /// </summary>
+    [HttpGet("{conversationId:guid}/messages")]
+    [ProducesResponseType<MessagePageResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<MessagePageResponse>> History(
+        Guid conversationId,
+        [FromQuery] long? after,
+        [FromQuery] long? before,
+        [FromQuery] int? limit,
+        CancellationToken cancellationToken)
+    {
+        var page = await conversations.HistoryAsync(User.RequireMemberId(), conversationId, after, before, limit, cancellationToken);
+        return Ok(new MessagePageResponse([.. page.Items.Select(MessageResponse.From)], page.HasMore, page.LastSequence));
+    }
+
+    /// <summary>Moves the caller's read position forward (never back, capped at the newest message).</summary>
+    [HttpPut("{conversationId:guid}/read")]
+    [ProducesResponseType<ConversationResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ConversationResponse>> MarkRead(Guid conversationId, MarkReadRequest request, CancellationToken cancellationToken) =>
+        Ok(ConversationResponse.From(
+            await conversations.MarkReadAsync(User.RequireMemberId(), conversationId, request.Sequence!.Value, cancellationToken)));
+
+    /// <summary>
     /// Sends a message (201). Retrying with the same <c>clientMessageId</c>
     /// returns the stored message (200, <c>replayed: true</c>); the same id with
     /// other text is 409 <c>message.delivery_id_reused</c>.
@@ -75,6 +105,10 @@ public sealed class ConversationsController(ConversationService conversations) :
 }
 
 public sealed record OpenConversationRequest([Required] Guid ExchangeId);
+
+public sealed record MarkReadRequest([Required] long? Sequence);
+
+public sealed record MessagePageResponse(IReadOnlyList<MessageResponse> Items, bool HasMore, long LastSequence);
 
 public sealed record SendMessageRequest(
     [Required] Guid ClientMessageId,

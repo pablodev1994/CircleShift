@@ -828,6 +828,63 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CircleShift.Domain.Messaging.MessageOutboxEntry", b =>
+                {
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("message_id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeliveredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("delivered_at");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.HasKey("MessageId")
+                        .HasName("pk_message_outbox");
+
+                    b.HasIndex("NextAttemptAt", "MessageId")
+                        .HasDatabaseName("ix_message_outbox_pending_due")
+                        .HasFilter("status = 'pending'");
+
+                    b.ToTable("message_outbox", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_message_outbox_abandoned_error", "status <> 'abandoned' OR last_error IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_message_outbox_attempts", "attempts >= 0");
+
+                            t.HasCheckConstraint("ck_message_outbox_delivered_at", "(status = 'delivered') = (delivered_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_message_outbox_status", "status IN ('pending', 'delivered', 'abandoned')");
+                        });
+                });
+
             modelBuilder.Entity("CircleShift.Domain.Posts.Post", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1326,6 +1383,16 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_messages_sender_membership");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Messaging.MessageOutboxEntry", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Messaging.Message", null)
+                        .WithOne()
+                        .HasForeignKey("CircleShift.Domain.Messaging.MessageOutboxEntry", "MessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_message_outbox_message");
                 });
 
             modelBuilder.Entity("CircleShift.Domain.Posts.Post", b =>

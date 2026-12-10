@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 
 namespace CircleShift.Tests.Api;
 
-public sealed class ConversationEndpointTests(MessagingApiFactory factory) : IClassFixture<MessagingApiFactory>
+public sealed partial class ConversationEndpointTests(MessagingApiFactory factory) : IClassFixture<MessagingApiFactory>
 {
     [Fact]
     public async Task A_conversation_opens_once_the_invitation_is_accepted_and_only_for_its_members()

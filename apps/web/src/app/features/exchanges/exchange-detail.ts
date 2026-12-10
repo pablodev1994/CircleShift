@@ -17,6 +17,8 @@ import {
   providerLabel,
   wallClockRange,
 } from '../../core/exchanges/exchange-rules';
+import { ConversationsApi } from '../../core/messaging/conversations.api';
+import { messageProblem } from '../../core/messaging/thread';
 import { formatMinutes } from '../../core/posts/post-rules';
 import type { BookedSession } from '../../core/wallet/wallet.api';
 import { SessionsApi } from '../../core/wallet/wallet.api';
@@ -109,6 +111,12 @@ const STEP_TEXT: Readonly<Record<Step, { readonly button: string; readonly quest
               <button type="button" class="button-secondary" [disabled]="busy()" (click)="confirm('cancel')">Cancel exchange…</button>
             }
           </div>
+        }
+
+        @if (canMessage()) {
+          <p>
+            <button type="button" class="button-secondary" [disabled]="busy()" (click)="openConversation()">Message {{ other().displayName }}</button>
+          </p>
         }
 
         @if (booked(); as found) {
@@ -216,6 +224,7 @@ const STEP_TEXT: Readonly<Record<Step, { readonly button: string; readonly quest
 export class ExchangeDetail implements OnChanges {
   private readonly api = inject(ExchangesApi);
   private readonly sessions = inject(SessionsApi);
+  private readonly conversations = inject(ConversationsApi);
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
 
@@ -257,6 +266,11 @@ export class ExchangeDetail implements OnChanges {
     return item ? actionsFor(item, this.meId()) : { accept: false, decline: false, withdraw: false, cancel: false };
   });
   protected readonly hasActions = computed(() => Object.values(this.actions()).some(Boolean));
+  /** The private conversation opens once the invitation is accepted. */
+  protected readonly canMessage = computed(() => {
+    const status = this.exchange()?.status;
+    return status === 'accepted' || status === 'scheduled' || status === 'completed';
+  });
   protected readonly mine = computed(() => {
     const found = this.suggestions();
     return found ? (this.isRequester() ? found.requester : found.recipient) : null;
@@ -313,6 +327,25 @@ export class ExchangeDetail implements OnChanges {
   protected ownSide(found: BookedSession): [string, string] {
     const me = found.provider.id === this.meId() ? found.provider : found.learner;
     return [me.localStart, me.localEnd];
+  }
+
+  /** Opens (or finds) this exchange's conversation and goes there. */
+  protected async openConversation(): Promise<void> {
+    const item = this.exchange();
+    if (!item) {
+      return;
+    }
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      const conversation = await this.conversations.open(item.id);
+      await this.router.navigate(['/conversations', conversation.id]);
+    } catch (error) {
+      const problem = toApiError(error);
+      this.error.set(messageProblem(problem.code, problem.message));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   /** Books the slot for this accepted exchange, then opens the session. */

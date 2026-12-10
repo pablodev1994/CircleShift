@@ -99,6 +99,8 @@ gets it, so a forgotten attribute fails closed.
 | GET | `/api/v1/exchanges/{exchangeId}/slot-suggestions` | signed-in adult |
 | GET | `/api/v1/conversations` | signed-in adult |
 | GET | `/api/v1/conversations/{conversationId}` | signed-in adult |
+| GET | `/api/v1/conversations/{conversationId}/messages` | signed-in adult |
+| PUT | `/api/v1/conversations/{conversationId}/read` | signed-in adult |
 | POST | `/api/v1/conversations` | `exchanges.participate` |
 | POST | `/api/v1/conversations/{conversationId}/messages` | `exchanges.participate` |
 | GET | `/api/v1/matches` | signed-in adult |

@@ -39,6 +39,8 @@ public static class DependencyInjection
         services.AddScoped<ExchangeService>();
         services.AddScoped<MatchService>();
         services.AddScoped<ConversationService>();
+        services.TryAddSingleton(new MessagingOptions());
+        services.TryAddScoped<MessageOutboxRelay>();
         services.TryAddSingleton<IMessageNotifier, NoMessageNotifier>();
         services.AddScoped<SessionService>();
         services.AddScoped<SettlementService>();

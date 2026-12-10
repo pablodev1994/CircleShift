@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Net;
 using CircleShift.Api.Realtime;
 using CircleShift.Application.Abstractions;
+using CircleShift.Domain.Messaging;
+using CircleShift.Infrastructure.Messaging;
 using CircleShift.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http.Connections;
@@ -37,9 +39,20 @@ public sealed class MessagingApiFactory : AccountsApiFactory
             })
             .Build();
 
+    /// <summary>One outbox relay round, as the background worker would run it.</summary>
+    public Task<OutboxRunResult> RelayAsync() =>
+        WithServiceAsync<OutboxRunResult, MessageOutboxRelay>(relay => relay.RunOnceAsync());
+
+    public Task<MessageOutboxEntry?> OutboxEntryAsync(Guid messageId) =>
+        WithServiceAsync<MessageOutboxEntry?, CircleShiftDbContext>(db =>
+            db.MessageOutbox.AsNoTracking().SingleOrDefaultAsync(entry => entry.MessageId == messageId));
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);
+
+        // No head start for the request's own delivery: tests run relay rounds right after sending.
+        builder.UseSetting("Messaging:RelayAfterSeconds", "0");
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<IMessageNotifier>();

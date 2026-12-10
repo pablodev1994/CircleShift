@@ -54,6 +54,8 @@ public sealed class CircleShiftDbContext(DbContextOptions<CircleShiftDbContext> 
 
     public DbSet<Message> Messages => Set<Message>();
 
+    public DbSet<MessageOutboxEntry> MessageOutbox => Set<MessageOutboxEntry>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CircleShiftDbContext).Assembly);
 }

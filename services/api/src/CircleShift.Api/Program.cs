@@ -9,6 +9,7 @@ using CircleShift.Infrastructure;
 using CircleShift.Infrastructure.Accounts;
 using CircleShift.Infrastructure.Credits;
 using CircleShift.Infrastructure.Embeddings;
+using CircleShift.Infrastructure.Messaging;
 using CircleShift.Infrastructure.Persistence;
 using CircleShift.Infrastructure.Seeding;
 using Microsoft.AspNetCore.Mvc;
@@ -23,6 +24,7 @@ var redis = builder.Configuration.GetConnectionString("Redis")
 
 builder.Services.AddCircleShiftInfrastructure(postgres);
 builder.Services.AddCircleShiftEmbeddings(builder.Configuration);
+builder.Services.AddCircleShiftMessaging(builder.Configuration);
 builder.Services.AddCircleShiftAuth(builder.Configuration);
 builder.Services
     .AddControllers(options =>
@@ -146,6 +148,17 @@ if (args is ["reembed"])
         $"vectors removed: {result.Removed}; to retry: {result.Retried}; failed: {result.Failed}" +
         (result.Error is null ? string.Empty : $"; last error: {result.Error}"));
     return result.Retried + result.Failed > 0 ? 2 : 0;
+}
+
+// `dotnet run -- relay-messages` delivers real-time notices still pending in
+// the message outbox (the API's background relay normally does this). Safe to
+// run any number of times; clients dedupe repeated notices by message id.
+if (args is ["relay-messages"])
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var result = await scope.ServiceProvider.GetRequiredService<MessageOutboxRelay>().DrainAsync();
+    Console.WriteLine($"Notices claimed: {result.Claimed}; delivered: {result.Delivered}; to retry: {result.Retried}; given up: {result.Abandoned}");
+    return result.Retried + result.Abandoned > 0 ? 2 : 0;
 }
 
 app.UseExceptionHandler();

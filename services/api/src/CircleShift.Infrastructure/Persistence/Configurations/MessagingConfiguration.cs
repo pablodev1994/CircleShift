@@ -105,3 +105,46 @@ internal sealed class MessageConfiguration : IEntityTypeConfiguration<Message>
         builder.Property(message => message.CreatedAt).HasColumnName("created_at");
     }
 }
+
+internal sealed class MessageOutboxEntryConfiguration : IEntityTypeConfiguration<MessageOutboxEntry>
+{
+    public void Configure(EntityTypeBuilder<MessageOutboxEntry> builder)
+    {
+        builder.ToTable("message_outbox", table =>
+        {
+            table.HasCheckConstraint("ck_message_outbox_status", "status IN ('pending', 'delivered', 'abandoned')");
+            table.HasCheckConstraint("ck_message_outbox_delivered_at", "(status = 'delivered') = (delivered_at IS NOT NULL)");
+            table.HasCheckConstraint("ck_message_outbox_attempts", "attempts >= 0");
+            table.HasCheckConstraint("ck_message_outbox_abandoned_error", "status <> 'abandoned' OR last_error IS NOT NULL");
+        });
+
+        // One notice per message, written in the message's transaction.
+        builder.HasKey(entry => entry.MessageId).HasName("pk_message_outbox");
+        builder.HasOne<Message>()
+            .WithOne()
+            .HasForeignKey<MessageOutboxEntry>(entry => entry.MessageId)
+            .HasConstraintName("fk_message_outbox_message")
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // The relay's claim query: due pending notices, oldest first.
+        builder.HasIndex(entry => new { entry.NextAttemptAt, entry.MessageId })
+            .HasFilter("status = 'pending'")
+            .HasDatabaseName("ix_message_outbox_pending_due");
+
+        builder.Property(entry => entry.MessageId).HasColumnName("message_id").ValueGeneratedNever();
+        builder.Property(entry => entry.ConversationId).HasColumnName("conversation_id");
+
+        // The request and a relay may both finish the same notice; the first write wins, the other is dropped.
+        builder.Property(entry => entry.Status)
+            .HasColumnName("status")
+            .HasConversion(status => status.ToName(), name => MessageOutboxStatusNames.Parse(name))
+            .HasMaxLength(16)
+            .IsRequired()
+            .IsConcurrencyToken();
+        builder.Property(entry => entry.Attempts).HasColumnName("attempts");
+        builder.Property(entry => entry.CreatedAt).HasColumnName("created_at");
+        builder.Property(entry => entry.NextAttemptAt).HasColumnName("next_attempt_at");
+        builder.Property(entry => entry.DeliveredAt).HasColumnName("delivered_at");
+        builder.Property(entry => entry.LastError).HasColumnName("last_error").HasMaxLength(MessageOutboxEntry.ErrorCodeMaxLength);
+    }
+}

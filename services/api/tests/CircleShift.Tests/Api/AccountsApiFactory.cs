@@ -46,6 +46,8 @@ public class AccountsApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:Redis", "127.0.0.1:1,abortConnect=false,connectTimeout=200");
         // Tests run embedding rounds themselves (EmbeddingRefresher), never in the background.
         builder.UseSetting("Embeddings:WorkerIntervalSeconds", "0");
+        // Likewise the message outbox relay (MessageOutboxRelay).
+        builder.UseSetting("Messaging:OutboxIntervalSeconds", "0");
         // Production cookie settings (Secure, __Host- prefix) even though the
         // environment is Development; DevelopmentCookieTests covers plain http.
         builder.UseSetting("Auth:SecureCookies", SecureCookies ? "true" : "false");
