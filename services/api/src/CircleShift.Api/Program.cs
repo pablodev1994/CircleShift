@@ -1,6 +1,8 @@
 using CircleShift.Api.Authorization;
 using CircleShift.Api.Errors;
 using CircleShift.Api.Health;
+using CircleShift.Api.Realtime;
+using CircleShift.Application.Abstractions;
 using CircleShift.Domain;
 using CircleShift.Domain.Accounts;
 using CircleShift.Infrastructure;
@@ -39,6 +41,9 @@ builder.Services
             return new BadRequestObjectResult(
                 ApiErrors.For(context.HttpContext, "request.invalid", "The request body is not valid.", details));
         });
+// Messages are stored first and then announced to the hub's connections.
+builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 16 * 1024);
+builder.Services.AddSingleton<IMessageNotifier, SignalRMessageNotifier>();
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
@@ -155,6 +160,7 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapControllers();
+app.MapHub<ConversationHub>(ConversationHub.Path);
 
 await app.RunAsync();
 return 0;

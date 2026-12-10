@@ -97,6 +97,10 @@ gets it, so a forgotten attribute fails closed.
 | POST | `/api/v1/exchanges/{exchangeId}/cancel` | `exchanges.participate` |
 | GET | `/api/v1/exchanges/{exchangeId}/events` | signed-in adult |
 | GET | `/api/v1/exchanges/{exchangeId}/slot-suggestions` | signed-in adult |
+| GET | `/api/v1/conversations` | signed-in adult |
+| GET | `/api/v1/conversations/{conversationId}` | signed-in adult |
+| POST | `/api/v1/conversations` | `exchanges.participate` |
+| POST | `/api/v1/conversations/{conversationId}/messages` | `exchanges.participate` |
 | GET | `/api/v1/matches` | signed-in adult |
 | PUT | `/api/v1/matches/{postId}/feedback/{candidatePostId}` | signed-in adult |
 | DELETE | `/api/v1/matches/{postId}/feedback/{candidatePostId}` | signed-in adult |
@@ -116,7 +120,10 @@ only return what the caller may see ([privacy controls](privacy-controls.md)),
 the board and single posts follow the author's profile visibility and blocks,
 and register/sign-in are rate limited per IP. Exchanges are visible to their
 two participants only, as are their booked sessions, availability only to
-its owner, and a wallet only to its member.
+its owner, and a wallet only to its member. Conversations (one per accepted
+exchange) are visible to their members only; the SignalR hub at
+`/hubs/conversations` needs the same signed-in adult session and checks
+conversation membership on every join and send.
 
 ## Responses when access is refused
 

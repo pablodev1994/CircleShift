@@ -4,6 +4,7 @@ using CircleShift.Infrastructure.Accounts;
 using CircleShift.Infrastructure.Credits;
 using CircleShift.Infrastructure.Exchanges;
 using CircleShift.Infrastructure.Matching;
+using CircleShift.Infrastructure.Messaging;
 using CircleShift.Infrastructure.Persistence;
 using CircleShift.Infrastructure.Posts;
 using CircleShift.Infrastructure.Profiles;
@@ -14,6 +15,7 @@ using CircleShift.Infrastructure.Time;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace CircleShift.Infrastructure;
 
@@ -36,6 +38,8 @@ public static class DependencyInjection
         services.AddScoped<AvailabilityService>();
         services.AddScoped<ExchangeService>();
         services.AddScoped<MatchService>();
+        services.AddScoped<ConversationService>();
+        services.TryAddSingleton<IMessageNotifier, NoMessageNotifier>();
         services.AddScoped<SessionService>();
         services.AddScoped<SettlementService>();
         services.AddScoped<WalletService>();
