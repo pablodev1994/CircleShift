@@ -83,6 +83,18 @@ export const routes: Routes = [
     loadComponent: () => import('./features/exchanges/exchange-detail').then((m) => m.ExchangeDetail),
   },
   {
+    path: 'conversations',
+    title: 'Messages · CircleShift',
+    canActivate: [requireSignedIn],
+    loadComponent: () => import('./features/messaging/conversation-list').then((m) => m.ConversationList),
+  },
+  {
+    path: 'conversations/:id',
+    title: 'Conversation · CircleShift',
+    canActivate: [requireSignedIn],
+    loadComponent: () => import('./features/messaging/conversation-thread').then((m) => m.ConversationThread),
+  },
+  {
     path: 'availability',
     title: 'Weekly availability · CircleShift',
     canActivate: [requireSignedIn],

@@ -79,7 +79,7 @@ flowchart LR
 | Week 3 | **Offers, requests, availability & invitations** — Add skill catalog, offers, requests and Angular feed, add IANA availability windows, exchange states and slot suggestions, add Angular invitation panel and weekly availability editor | ✅ Done |
 | Week 4 | **Session confirmation & time-credit ledger** — Add session confirmations and credit journal models, add idempotent time-credit settlement and wallet history | ✅ Done |
 | Week 5 | **Semantic matching & explained ranking** — Add hard filters, keyword baseline and Angular match cards, add embedding provider adapter with mock fallback and re-embedding worker, add compare-match drawer and ranking feedback | ✅ Done |
-| Week 6 | **Real-time messaging & first staging** — Add conversations, messages and authenticated SignalR hub, add cursor history, outbox delivery and Angular message thread | Planned |
+| Week 6 | **Real-time messaging & first staging** — Add conversations, messages and authenticated SignalR hub, add cursor history, outbox delivery and Angular message thread | ✅ Done |
 | Week 7 | **Safety moderation, circles & analytics** — Add reports, moderation cases, appeals and moderator queue, add circles, event reservations and aggregate metrics, add Angular circle event page and activity dashboard | Planned |
 | Week 8 | **Security, observability & release** — Audit block checks and add metrics, logs and traces, run security and concurrency checks and rehearse restore, finalize acceptance matrix, demo seed and changelog, ship HTTPS demo and verify SignalR reverse proxy | Planned |
 
@@ -98,6 +98,8 @@ flowchart LR
 - [ADR 0003](docs/adr/0003-match-ranking.md): match eligibility filters, score formula and reason codes
 - [Privacy controls](docs/security/privacy-controls.md): profile visibility, blocking and where the API enforces them
 - [Role matrix](docs/security/role-matrix.md): permissions per role and access per endpoint, checked by a test
+- [Real-time delivery guarantees](docs/realtime/delivery-guarantees.md): what messaging promises, the hub contract and the client rules, checked by a test
+- [Staging deployment](docs/operations/staging.md): container images, configuration, release steps and the exchange walkthrough
 
 ## Getting started
 

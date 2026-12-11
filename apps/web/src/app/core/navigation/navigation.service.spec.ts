@@ -18,7 +18,7 @@ describe('NavigationService', () => {
 
   it('starts as a member and hides moderation and admin', () => {
     expect(nav.currentRole()).toBe('member');
-    expect(paths()).toEqual(['/', '/members', '/board', '/matches', '/exchanges', '/wallet']);
+    expect(paths()).toEqual(['/', '/members', '/board', '/matches', '/exchanges', '/conversations', '/wallet']);
   });
 
   it('shows moderation to moderators but not admin', () => {

@@ -709,6 +709,182 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CircleShift.Domain.Messaging.Conversation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("ExchangeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exchange_id");
+
+                    b.Property<DateTimeOffset?>("LastMessageAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_message_at");
+
+                    b.Property<long>("LastSequence")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("last_sequence");
+
+                    b.HasKey("Id")
+                        .HasName("pk_conversations");
+
+                    b.HasIndex("ExchangeId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_conversations_exchange_id");
+
+                    b.ToTable("conversations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_conversations_last_message_at", "(last_sequence = 0) = (last_message_at IS NULL)");
+
+                            t.HasCheckConstraint("ck_conversations_last_sequence", "last_sequence >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Messaging.ConversationMember", b =>
+                {
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<DateTimeOffset>("JoinedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("joined_at");
+
+                    b.Property<long>("LastReadSequence")
+                        .HasColumnType("bigint")
+                        .HasColumnName("last_read_sequence");
+
+                    b.HasKey("ConversationId", "MemberId")
+                        .HasName("pk_conversation_members");
+
+                    b.HasIndex("MemberId")
+                        .HasDatabaseName("ix_conversation_members_member_id");
+
+                    b.ToTable("conversation_members", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_conversation_members_last_read", "last_read_sequence >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Messaging.Message", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("body");
+
+                    b.Property<Guid>("ClientMessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_message_id");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("SenderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sender_id");
+
+                    b.Property<long>("Sequence")
+                        .HasColumnType("bigint")
+                        .HasColumnName("sequence");
+
+                    b.HasKey("Id")
+                        .HasName("pk_messages");
+
+                    b.HasIndex("ConversationId", "Sequence")
+                        .IsUnique()
+                        .HasDatabaseName("ux_messages_conversation_sequence");
+
+                    b.HasIndex("ConversationId", "SenderId", "ClientMessageId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_messages_delivery_id");
+
+                    b.ToTable("messages", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_messages_body_length", "char_length(body) BETWEEN 1 AND 2000");
+
+                            t.HasCheckConstraint("ck_messages_sequence", "sequence >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Messaging.MessageOutboxEntry", b =>
+                {
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("message_id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeliveredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("delivered_at");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.HasKey("MessageId")
+                        .HasName("pk_message_outbox");
+
+                    b.HasIndex("NextAttemptAt", "MessageId")
+                        .HasDatabaseName("ix_message_outbox_pending_due")
+                        .HasFilter("status = 'pending'");
+
+                    b.ToTable("message_outbox", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_message_outbox_abandoned_error", "status <> 'abandoned' OR last_error IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_message_outbox_attempts", "attempts >= 0");
+
+                            t.HasCheckConstraint("ck_message_outbox_delivered_at", "(status = 'delivered') = (delivered_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_message_outbox_status", "status IN ('pending', 'delivered', 'abandoned')");
+                        });
+                });
+
             modelBuilder.Entity("CircleShift.Domain.Posts.Post", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1170,6 +1346,53 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         .HasForeignKey("VerifiedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_role_grants_verified_by");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Messaging.Conversation", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Exchanges.Exchange", null)
+                        .WithMany()
+                        .HasForeignKey("ExchangeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_conversations_exchange");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Messaging.ConversationMember", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Messaging.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_conversation_members_conversation");
+
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_conversation_members_member");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Messaging.Message", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Messaging.ConversationMember", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId", "SenderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_messages_sender_membership");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Messaging.MessageOutboxEntry", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Messaging.Message", null)
+                        .WithOne()
+                        .HasForeignKey("CircleShift.Domain.Messaging.MessageOutboxEntry", "MessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_message_outbox_message");
                 });
 
             modelBuilder.Entity("CircleShift.Domain.Posts.Post", b =>

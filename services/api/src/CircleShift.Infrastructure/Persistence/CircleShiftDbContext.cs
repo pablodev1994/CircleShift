@@ -4,6 +4,7 @@ using CircleShift.Domain.Credits;
 using CircleShift.Domain.Exchanges;
 using CircleShift.Domain.Matching;
 using CircleShift.Domain.Members;
+using CircleShift.Domain.Messaging;
 using CircleShift.Domain.Posts;
 using CircleShift.Domain.Sessions;
 using CircleShift.Domain.Skills;
@@ -46,6 +47,14 @@ public sealed class CircleShiftDbContext(DbContextOptions<CircleShiftDbContext> 
     public DbSet<EmbeddingJob> EmbeddingJobs => Set<EmbeddingJob>();
 
     public DbSet<MatchFeedback> MatchFeedback => Set<MatchFeedback>();
+
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+
+    public DbSet<ConversationMember> ConversationMembers => Set<ConversationMember>();
+
+    public DbSet<Message> Messages => Set<Message>();
+
+    public DbSet<MessageOutboxEntry> MessageOutbox => Set<MessageOutboxEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CircleShiftDbContext).Assembly);
