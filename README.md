@@ -98,6 +98,8 @@ flowchart LR
 - [ADR 0003](docs/adr/0003-match-ranking.md): match eligibility filters, score formula and reason codes
 - [Privacy controls](docs/security/privacy-controls.md): profile visibility, blocking and where the API enforces them
 - [Role matrix](docs/security/role-matrix.md): permissions per role and access per endpoint, checked by a test
+- [Real-time delivery guarantees](docs/realtime/delivery-guarantees.md): what messaging promises, the hub contract and the client rules, checked by a test
+- [Staging deployment](docs/operations/staging.md): container images, configuration, release steps and the exchange walkthrough
 
 ## Getting started
 

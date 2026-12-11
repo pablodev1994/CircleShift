@@ -1,5 +1,7 @@
 # Local dependencies for the CircleShift API. Ports bind to 127.0.0.1 only.
 # Usage: cp .env.example .env && docker compose up -d --wait
+# Staging rehearsal (images built from ./Dockerfile; see docs/operations/staging.md):
+#   docker compose --profile staging up -d --build --wait
 name: circleshift
 
 services:
@@ -32,6 +34,51 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+  # ---- staging profile: the same images the staging host runs ----
+  migrate:
+    profiles: ["staging"]
+    build: &api-build { context: ., target: api }
+    image: circleshift-api:local
+    command: ["migrate"]
+    environment: &api-env
+      ASPNETCORE_ENVIRONMENT: Staging
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=circleshift;Username=circleshift;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      ConnectionStrings__Redis: redis:6379,abortConnect=false
+      # Off only for a local rehearsal over plain http; staging serves https.
+      Auth__SecureCookies: ${STAGING_SECURE_COOKIES:-true}
+      Deployment__TrustedProxyHops: "1"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  seed:
+    profiles: ["staging"]
+    build: *api-build
+    image: circleshift-api:local
+    command: ["seed"]
+    environment: *api-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  api:
+    profiles: ["staging"]
+    build: *api-build
+    image: circleshift-api:local
+    environment: *api-env
+    depends_on:
+      seed: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  web:
+    profiles: ["staging"]
+    build: { context: ., target: web }
+    image: circleshift-web:local
+    environment:
+      API_UPSTREAM: http://api:8080
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    depends_on:
+      - api
 
 volumes:
   postgres-data:

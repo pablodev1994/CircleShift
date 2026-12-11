@@ -12,6 +12,7 @@ using CircleShift.Infrastructure.Embeddings;
 using CircleShift.Infrastructure.Messaging;
 using CircleShift.Infrastructure.Persistence;
 using CircleShift.Infrastructure.Seeding;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -56,7 +57,40 @@ builder.Services.AddHealthChecks()
     .AddDbContextCheck<CircleShiftDbContext>(name: "database", tags: [HealthTags.Ready])
     .AddRedis(redis, name: "redis", tags: [HealthTags.Ready], timeout: TimeSpan.FromSeconds(3));
 
+// Behind a TLS-terminating proxy (staging), trust X-Forwarded-For/-Proto from
+// exactly that many proxies so Secure cookies and antiforgery see HTTPS.
+// 0 (default) ignores the headers; nothing is trusted unless configured.
+var trustedProxyHops = builder.Configuration.GetValue("Deployment:TrustedProxyHops", 0);
+if (trustedProxyHops is < 0 or > 5)
+{
+    throw new InvalidOperationException("Deployment:TrustedProxyHops must be 0-5.");
+}
+
+if (trustedProxyHops > 0)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.ForwardLimit = trustedProxyHops;
+        // The proxy's address is not known in advance (container network); the hop count bounds trust.
+        options.KnownNetworks.Clear();
+        options.KnownProxies.Clear();
+    });
+}
+
 var app = builder.Build();
+
+// `dotnet CircleShift.Api.dll migrate` applies pending EF Core migrations and
+// exits (the staging release step; the API never migrates on start-up).
+if (args is ["migrate"])
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<CircleShiftDbContext>();
+    var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
+    await db.Database.MigrateAsync();
+    Console.WriteLine($"Migrations applied: {pending.Count}");
+    return 0;
+}
 
 // `dotnet run -- seed [--demo-members]` loads the canonical skill catalog
 // (and, in Development only, the fictional demo members with their persona
@@ -159,6 +193,11 @@ if (args is ["relay-messages"])
     var result = await scope.ServiceProvider.GetRequiredService<MessageOutboxRelay>().DrainAsync();
     Console.WriteLine($"Notices claimed: {result.Claimed}; delivered: {result.Delivered}; to retry: {result.Retried}; given up: {result.Abandoned}");
     return result.Retried + result.Abandoned > 0 ? 2 : 0;
+}
+
+if (trustedProxyHops > 0)
+{
+    app.UseForwardedHeaders();
 }
 
 app.UseExceptionHandler();
