@@ -40,6 +40,7 @@ applies to sessions that are already signed in. The client never sends roles.
 | `wallet.view_own` | ✅ | ✅ | ✅ | ✅ |
 | `circles.manage` | — | ✅ | — | ✅ |
 | `circles.approve_sessions` | — | ✅ | — | — |
+| `metrics.view` | — | ✅ | — | ✅ |
 | `moderation.review` | — | — | ✅ | ✅ |
 | `moderation.appeals` | — | — | ✅ | ✅ |
 | `catalog.manage` | — | — | — | ✅ |
@@ -48,7 +49,7 @@ applies to sessions that are already signed in. The client never sends roles.
 <!-- role-matrix:end -->
 
 A member with several roles has the union of their permissions. Permissions
-without an endpoint yet (circles, catalog, policies) are defined now so later
+without an endpoint yet (session approval, catalog, policies) are defined now so later
 features only add `[Authorize(Policy = ...)]`.
 
 ## Endpoint access
@@ -120,6 +121,19 @@ gets it, so a forgotten attribute fails closed.
 | POST | `/api/v1/moderation/cases/{caseId}/appeal/decision` | `moderation.appeals` |
 | GET | `/api/v1/members/me/moderation-decisions` | signed-in adult |
 | POST | `/api/v1/members/me/moderation-decisions/{caseId}/appeal` | signed-in adult |
+| GET | `/api/v1/circles` | signed-in adult |
+| POST | `/api/v1/circles` | `circles.manage` |
+| GET | `/api/v1/circles/{circleId}` | signed-in adult |
+| PUT | `/api/v1/circles/{circleId}/membership` | signed-in adult |
+| DELETE | `/api/v1/circles/{circleId}/membership` | signed-in adult |
+| GET | `/api/v1/circles/{circleId}/members` | signed-in adult |
+| GET | `/api/v1/circles/{circleId}/events` | signed-in adult |
+| POST | `/api/v1/circles/{circleId}/events` | `circles.manage` |
+| GET | `/api/v1/circle-events/{eventId}` | signed-in adult |
+| POST | `/api/v1/circle-events/{eventId}/cancel` | `circles.manage` |
+| PUT | `/api/v1/circle-events/{eventId}/reservation` | signed-in adult |
+| DELETE | `/api/v1/circle-events/{eventId}/reservation` | signed-in adult |
+| GET | `/api/v1/metrics/community` | `metrics.view` |
 | GET | `/health/live` | anyone |
 | GET | `/health/ready` | anyone |
 <!-- endpoint-access:end -->
@@ -139,7 +153,13 @@ conversation), never themselves, and at most 20 times in 24 hours (429
 (404), cannot decide a case they reported (403
 `moderation.conflict_of_interest`), and appeals go to a moderator other than
 the one who decided (403 `appeal.same_moderator`). Members see decisions about
-their own content without the reporters' or moderators' names.
+their own content without the reporters' or moderators' names. A circle is
+404 to anyone who blocked its organizer or was blocked by them; only its
+organizer schedules or cancels its events (403 `circle.not_organizer`), and
+only active members read its member list or take event seats (403
+`circle.members_only`). Event responses carry seat counts, never who holds
+the seats. Community metrics are weekly aggregates with no member ids, and
+counts of 1–4 are withheld.
 
 ## Responses when access is refused
 
@@ -154,6 +174,9 @@ their own content without the reporters' or moderators' names.
 | Inviting to a post that is not published, not visible or behind a block | 404 | `exchange.post_not_found` |
 | A participant taking a step that belongs to the other side | 403 | `exchange.not_allowed` |
 | A session the caller does not take part in | 404 | `session.not_found` |
+| A circle (or its event) whose organizer and the caller blocked each other | 404 | `circle.not_found` / `event.not_found` |
+| Scheduling or cancelling an event of someone else's circle | 403 | `circle.not_organizer` |
+| Member list or seat of a circle the caller has not joined | 403 | `circle.members_only` |
 
 The role-permission tests (`Api/RolePermissionTests.cs`) call the protected
 routes as each demo role and check these answers.

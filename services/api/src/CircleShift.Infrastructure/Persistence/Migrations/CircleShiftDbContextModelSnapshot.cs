@@ -115,6 +115,229 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CircleShift.Domain.Circles.Circle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name_key");
+
+                    b.Property<Guid>("OrganizerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organizer_id");
+
+                    b.Property<string>("Topic")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("topic");
+
+                    b.HasKey("Id")
+                        .HasName("pk_circles");
+
+                    b.HasIndex("NameKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_circles_name_key");
+
+                    b.HasIndex("OrganizerId")
+                        .HasDatabaseName("ix_circles_organizer");
+
+                    b.ToTable("circles", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_circles_description", "char_length(description) <= 1000");
+
+                            t.HasCheckConstraint("ck_circles_name", "char_length(name) BETWEEN 3 AND 80 AND name = btrim(name)");
+
+                            t.HasCheckConstraint("ck_circles_name_key", "name_key = lower(name)");
+                        });
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Circles.CircleEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<int>("Capacity")
+                        .HasColumnType("integer")
+                        .HasColumnName("capacity");
+
+                    b.Property<Guid>("CircleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("circle_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<DateTimeOffset>("EndAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("end_at");
+
+                    b.Property<int>("ReservedCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("reserved_count");
+
+                    b.Property<DateTimeOffset>("StartAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_circle_events");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("StartAt")
+                        .HasDatabaseName("ix_circle_events_start");
+
+                    b.HasIndex("CircleId", "StartAt")
+                        .HasDatabaseName("ix_circle_events_circle_start");
+
+                    b.ToTable("circle_events", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_circle_events_cancelled_at", "(status = 'cancelled') = (cancelled_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_circle_events_capacity", "capacity BETWEEN 2 AND 50");
+
+                            t.HasCheckConstraint("ck_circle_events_length", "end_at - start_at BETWEEN make_interval(mins => 30) AND make_interval(mins => 240)");
+
+                            t.HasCheckConstraint("ck_circle_events_reserved", "reserved_count BETWEEN 0 AND capacity");
+
+                            t.HasCheckConstraint("ck_circle_events_status", "status IN ('scheduled', 'cancelled')");
+
+                            t.HasCheckConstraint("ck_circle_events_title", "char_length(title) BETWEEN 3 AND 80");
+
+                            t.HasCheckConstraint("ck_circle_events_version", "version >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Circles.CircleMembership", b =>
+                {
+                    b.Property<Guid>("CircleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("circle_id");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<DateTimeOffset>("JoinedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("joined_at");
+
+                    b.Property<DateTimeOffset?>("LeftAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("left_at");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("role");
+
+                    b.HasKey("CircleId", "MemberId")
+                        .HasName("pk_circle_memberships");
+
+                    b.HasIndex("MemberId", "CircleId")
+                        .HasDatabaseName("ix_circle_memberships_member");
+
+                    b.ToTable("circle_memberships", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_circle_memberships_left_at", "left_at IS NULL OR left_at >= joined_at");
+
+                            t.HasCheckConstraint("ck_circle_memberships_role", "role IN ('organizer', 'member')");
+                        });
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Circles.EventReservation", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTimeOffset>("ReservedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reserved_at");
+
+                    b.HasKey("EventId", "MemberId")
+                        .HasName("pk_event_reservations");
+
+                    b.HasIndex("ReservedAt")
+                        .HasDatabaseName("ix_event_reservations_reserved_at");
+
+                    b.HasIndex("MemberId", "EventId")
+                        .HasDatabaseName("ix_event_reservations_member");
+
+                    b.ToTable("event_reservations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_event_reservations_cancelled_at", "cancelled_at IS NULL OR cancelled_at >= reserved_at");
+                        });
+                });
+
             modelBuilder.Entity("CircleShift.Domain.Credits.CreditEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1504,6 +1727,67 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_availability_windows_member");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Circles.Circle", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_circles_organizer");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Circles.CircleEvent", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Circles.Circle", null)
+                        .WithMany()
+                        .HasForeignKey("CircleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_circle_events_circle");
+
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_circle_events_created_by");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Circles.CircleMembership", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Circles.Circle", null)
+                        .WithMany()
+                        .HasForeignKey("CircleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_circle_memberships_circle");
+
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_circle_memberships_member");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Circles.EventReservation", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Circles.CircleEvent", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_event_reservations_event");
+
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_event_reservations_member");
                 });
 
             modelBuilder.Entity("CircleShift.Domain.Credits.CreditEntry", b =>

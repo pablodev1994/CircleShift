@@ -40,9 +40,12 @@ public static class ApiErrors
             or "message.delivery_id_reused" or "message.busy"
             or "moderation.stale_version" or "moderation.already_decided"
             or "appeal.not_appealable" or "appeal.already_filed" or "appeal.already_decided"
+            or "circle.name_taken" or "circle.limit_reached" or "circle.profile_hidden" or "circle.organizer_cannot_leave" or "circle.busy"
+            or "event.full" or "event.cancelled" or "event.already_started" or "event.stale_version"
             => StatusCodes.Status409Conflict,
         "role.self_verification" or "exchange.not_allowed"
-            or "moderation.conflict_of_interest" or "appeal.same_moderator" => StatusCodes.Status403Forbidden,
+            or "moderation.conflict_of_interest" or "appeal.same_moderator"
+            or "circle.not_organizer" or "circle.members_only" => StatusCodes.Status403Forbidden,
         _ => StatusCodes.Status422UnprocessableEntity,
     };
 }
