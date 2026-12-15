@@ -38,7 +38,7 @@ CircleShift is a place to trade short, practical help using time credits. These 
 
 - Any member can report a post, profile or message and pick a reason.
 - Automated checks may **flag** content for review, with a reason and a confidence score. A flag is never a ban: a human moderator always makes the decision and records a reason code.
-- Possible outcomes: no action, warning, content hidden, or account suspended. The author is told the outcome and the reason.
+- Possible outcomes: no action, warning, content hidden, or account suspended. The author is told the outcome and the reason. (In the current release moderators can record no action, a warning, or hide a post; account suspension is not available yet.)
 - Every decision can be appealed once. A different moderator reviews the appeal and can see the full history.
 
 ## Not an emergency service

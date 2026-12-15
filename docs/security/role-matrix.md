@@ -48,9 +48,8 @@ applies to sessions that are already signed in. The client never sends roles.
 <!-- role-matrix:end -->
 
 A member with several roles has the union of their permissions. Permissions
-without an endpoint yet (wallet, circles, moderation, catalog,
-policies) are defined now so later features only add
-`[Authorize(Policy = ...)]`.
+without an endpoint yet (circles, catalog, policies) are defined now so later
+features only add `[Authorize(Policy = ...)]`.
 
 ## Endpoint access
 
@@ -113,6 +112,14 @@ gets it, so a forgotten attribute fails closed.
 | GET | `/api/v1/wallet` | signed-in adult |
 | GET | `/api/v1/wallet/entries` | signed-in adult |
 | POST | `/api/v1/wallet/bootstrap` | `exchanges.participate` |
+| GET | `/api/v1/moderation/policy` | anyone |
+| POST | `/api/v1/reports` | signed-in adult |
+| GET | `/api/v1/moderation/cases` | `moderation.review` |
+| GET | `/api/v1/moderation/cases/{caseId}` | `moderation.review` |
+| POST | `/api/v1/moderation/cases/{caseId}/decision` | `moderation.review` |
+| POST | `/api/v1/moderation/cases/{caseId}/appeal/decision` | `moderation.appeals` |
+| GET | `/api/v1/members/me/moderation-decisions` | signed-in adult |
+| POST | `/api/v1/members/me/moderation-decisions/{caseId}/appeal` | signed-in adult |
 | GET | `/health/live` | anyone |
 | GET | `/health/ready` | anyone |
 <!-- endpoint-access:end -->
@@ -125,7 +132,14 @@ two participants only, as are their booked sessions, availability only to
 its owner, and a wallet only to its member. Conversations (one per accepted
 exchange) are visible to their members only; the SignalR hub at
 `/hubs/conversations` needs the same signed-in adult session and checks
-conversation membership on every join and send.
+conversation membership on every join and send. Members can report only
+what they can see (a visible post or profile, a message in their own
+conversation), never themselves, and at most 20 times in 24 hours (429
+`report.limit_reached`). Moderators never see cases about their own content
+(404), cannot decide a case they reported (403
+`moderation.conflict_of_interest`), and appeals go to a moderator other than
+the one who decided (403 `appeal.same_moderator`). Members see decisions about
+their own content without the reporters' or moderators' names.
 
 ## Responses when access is refused
 

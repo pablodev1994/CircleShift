@@ -116,11 +116,19 @@ export const routes: Routes = [
     path: 'moderation',
     title: 'Moderation · CircleShift',
     canMatch: [requireRole('moderator', 'admin')],
-    loadComponent: placeholder,
-    data: {
-      heading: 'Moderation',
-      summary: 'Reported content waiting for a human decision, and appeals.',
-    },
+    loadComponent: () => import('./features/moderation/moderation-queue').then((m) => m.ModerationQueue),
+  },
+  {
+    path: 'moderation/cases/:id',
+    title: 'Moderation case · CircleShift',
+    canMatch: [requireRole('moderator', 'admin')],
+    loadComponent: () => import('./features/moderation/moderation-case').then((m) => m.ModerationCase),
+  },
+  {
+    path: 'decisions',
+    title: 'Moderation decisions · CircleShift',
+    canActivate: [requireSignedIn],
+    loadComponent: () => import('./features/moderation/my-decisions').then((m) => m.MyDecisions),
   },
   {
     path: 'admin',

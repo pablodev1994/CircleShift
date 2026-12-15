@@ -696,3 +696,47 @@ fieldset.field {
   font-weight: 600;
   color: var(--cs-color-accent);
 }
+
+.evidence {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 0.75rem;
+  background: var(--cs-color-surface);
+  border: 1px solid var(--cs-color-border);
+  border-radius: var(--cs-radius);
+}
+
+.evidence-excerpt {
+  margin: 0;
+  max-height: 8rem;
+  overflow: hidden;
+}
+
+.evidence-mark {
+  color: var(--cs-color-text);
+  background: var(--cs-color-notice-bg);
+  border-bottom: 2px solid var(--cs-color-accent);
+}
+
+.evidence-mark-active {
+  outline: 3px solid var(--cs-color-accent);
+}
+
+.moderation-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.report-form {
+  margin-top: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--cs-color-border);
+  border-radius: var(--cs-radius);
+}
+
+.report-title,
+.report-note {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

@@ -16,6 +16,7 @@ import { toApiError } from '../../core/api/api-error';
 import { SessionService } from '../../core/auth/session.service';
 import type { MemberProfile as Profile } from '../../core/profile/profile.api';
 import { ProfileApi } from '../../core/profile/profile.api';
+import { ReportButton } from '../moderation/report-button';
 
 /**
  * Someone's profile. Hidden, members-only (for visitors), blocked and missing
@@ -23,7 +24,7 @@ import { ProfileApi } from '../../core/profile/profile.api';
  */
 @Component({
   selector: 'cs-member-profile',
-  imports: [RouterLink],
+  imports: [ReportButton, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (state() === 'loading') {
@@ -94,6 +95,11 @@ import { ProfileApi } from '../../core/profile/profile.api';
                 Block {{ member.displayName }}
               </button>
             }
+          </section>
+          <section class="block-panel" aria-labelledby="report-profile-title">
+            <h2 id="report-profile-title">Report</h2>
+            <p class="field-hint">For a profile that breaks the community rules. Moderators review every report.</p>
+            <cs-report-button targetKind="profile" [targetId]="member.id" />
           </section>
         }
       </article>

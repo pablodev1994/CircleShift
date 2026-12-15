@@ -61,8 +61,11 @@ const PAGE_SIZE = 20;
                 </div>
               } @else {
                 <div class="actions">
-                  @if (post.status !== 'archived') {
+                  @if (post.status === 'draft' || post.status === 'published') {
                     <a [routerLink]="['/board', post.id, 'edit']" [attr.aria-label]="'Edit ' + post.title">Edit</a>
+                  }
+                  @if (post.status === 'hidden') {
+                    <a routerLink="/decisions">See the decision<span class="visually-hidden"> about {{ post.title }}</span></a>
                   }
                   @if (post.status === 'published') {
                     <a [routerLink]="['/matches']" [queryParams]="{ post: post.id }">

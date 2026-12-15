@@ -15,7 +15,7 @@ internal sealed class PostConfiguration : IEntityTypeConfiguration<Post>
         builder.ToTable("posts", table =>
         {
             table.HasCheckConstraint("ck_posts_kind", "kind IN ('offer', 'request')");
-            table.HasCheckConstraint("ck_posts_status", "status IN ('draft', 'published', 'archived')");
+            table.HasCheckConstraint("ck_posts_status", "status IN ('draft', 'published', 'archived', 'hidden')");
             table.HasCheckConstraint(
                 "ck_posts_title_length",
                 $"char_length(title) BETWEEN {Post.TitleMinLength} AND {Post.TitleMaxLength}");
