@@ -256,6 +256,14 @@ public sealed class ModerationService(
             return new ReportResult(open.Id, existing.Id, false);
         }
 
+        if (open is null
+            && await RepeatAfterDecisionAsync(reporterId, target, evidence, cancellationToken) is { } repeat)
+        {
+            // A moderator already decided this exact content on this member's report: the decision stands
+            // (an override of the suggestions included) until the content changes or someone else reports it.
+            return repeat;
+        }
+
         var since = now.AddDays(-1);
         if (await db.ModerationReports.CountAsync(report => report.ReporterId == reporterId && report.CreatedAt > since, cancellationToken)
             >= options.DailyReportLimit)
@@ -276,6 +284,24 @@ public sealed class ModerationService(
         await db.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Member {ReporterId} reported {TargetKind} {TargetId} (case {CaseId})", reporterId, target.Kind.ToName(), target.Id, open.Id);
         return new ReportResult(open.Id, report.Id, true);
+    }
+
+    private async Task<ReportResult?> RepeatAfterDecisionAsync(Guid reporterId, ReportTarget target, string evidence, CancellationToken cancellationToken)
+    {
+        var earlier = await db.ModerationReports.AsNoTracking()
+            .Where(report => report.ReporterId == reporterId)
+            .Join(
+                db.ModerationCases.AsNoTracking().Where(@case => @case.TargetKind == target.Kind
+                    && @case.TargetId == target.Id
+                    && @case.Status != CaseStatus.Open
+                    && @case.Evidence == evidence),
+                report => report.CaseId,
+                @case => @case.Id,
+                (report, @case) => new { report.Id, report.CaseId, @case.DecidedAt })
+            .OrderByDescending(match => match.DecidedAt)
+            .ThenByDescending(match => match.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        return earlier is null ? null : new ReportResult(earlier.CaseId, earlier.Id, false);
     }
 
     private ModerationCase OpenCase(
@@ -310,7 +336,8 @@ public sealed class ModerationService(
         timeout.CancelAfter(TimeSpan.FromSeconds(options.ClassifierTimeoutSeconds));
         try
         {
-            var raw = await classifier.ClassifyAsync(evidence, timeout.Token);
+            var raw = await classifier.ClassifyAsync(evidence, timeout.Token)
+                ?? throw new ModerationUnavailableException("invalid_output", "The model returned no label list.");
             var labels = raw
                 .Select(label => new SuggestedLabel(label.Label, label.Confidence, label.Start, label.Length))
                 .Where(label => label.IsValidFor(evidence))
@@ -324,11 +351,17 @@ public sealed class ModerationService(
 
             return ("ok", classifier.ModelVersion, labels);
         }
-        catch (Exception error) when (error is ModerationUnavailableException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
         {
-            logger.LogWarning("Moderation model {Model} unavailable ({Code}); case opens with rule suggestions only",
-                classifier.ModelVersion,
-                (error as ModerationUnavailableException)?.Code ?? "timeout");
+            // Any failure of the model (an outage, a timeout, a crash in its client) leaves the report to people.
+            // Only a code or the exception type is logged, never its message: it may quote the evidence.
+            var code = error switch
+            {
+                ModerationUnavailableException unavailable => unavailable.Code,
+                OperationCanceledException => "timeout",
+                _ => error.GetType().Name,
+            };
+            logger.LogWarning("Moderation model {Model} unavailable ({Code}); case opens with rule suggestions only", classifier.ModelVersion, code);
             return ("unavailable", classifier.ModelVersion, []);
         }
     }

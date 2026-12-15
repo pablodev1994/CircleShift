@@ -161,6 +161,24 @@ public sealed class ModerationTests
     public void Reports_need_a_listed_reason(string reason, string? note, string code) =>
         Assert.Equal(code, Assert.Throws<DomainException>(() => ModerationReport.File(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), reason, note, Now)).Code);
 
+    [Theory]
+    [InlineData("Meet on 2026-12-20 18:30 at the library.")]
+    [InlineData("Meet on 20/12/2026 18.30 sharp.")]
+    [InlineData("Starts 2026-12-20 9:05, ends 2026-12-20 10:15.")]
+    [InlineData("Saturday 20.12.2026 at the park.")]
+    public void Dates_and_times_are_not_phone_numbers(string text) =>
+        Assert.DoesNotContain(ModerationRules.Check(text), label => label.Label == "contact_sharing");
+
+    [Theory]
+    [InlineData("Call 600 111 222 tonight.", "600 111 222")]
+    [InlineData("Text +34 600-111-222.", "+34 600-111-222")]
+    [InlineData("On 2026-12-20 call 600 111 222.", "600 111 222")]
+    public void Phone_numbers_next_to_dates_are_still_found(string text, string phone)
+    {
+        var label = Assert.Single(ModerationRules.Check(text), label => label.Label == "contact_sharing");
+        Assert.Equal(phone, text.Substring(label.Start, label.Length));
+    }
+
     private static ModerationCase Open(Guid subject) =>
         ModerationCase.Open(Guid.NewGuid(), ModerationTargetKind.Post, Guid.NewGuid(), subject, "Some evidence", "ok", "mock-keyword-v1", Now);
 }
