@@ -17,6 +17,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { path: '/exchanges', label: 'Exchanges', roles: EVERYONE },
   { path: '/conversations', label: 'Messages', roles: EVERYONE },
   { path: '/wallet', label: 'Wallet', roles: EVERYONE },
+  { path: '/circles', label: 'Circles', roles: EVERYONE },
+  { path: '/activity', label: 'Activity', roles: ['coordinator', 'admin'] },
   { path: '/moderation', label: 'Moderation', roles: ['moderator', 'admin'] },
   { path: '/admin', label: 'Admin', roles: ['admin'] },
 ];

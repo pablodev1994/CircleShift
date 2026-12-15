@@ -113,14 +113,46 @@ export const routes: Routes = [
     loadComponent: () => import('./features/wallet/wallet-page').then((m) => m.WalletPage),
   },
   {
+    path: 'circles',
+    title: 'Circles · CircleShift',
+    canActivate: [requireSignedIn],
+    loadComponent: () => import('./features/circles/circle-list').then((m) => m.CircleList),
+  },
+  {
+    path: 'circles/events/:id',
+    title: 'Circle event · CircleShift',
+    canActivate: [requireSignedIn],
+    loadComponent: () => import('./features/circles/circle-event').then((m) => m.CircleEventPage),
+  },
+  {
+    path: 'circles/:id',
+    title: 'Circle · CircleShift',
+    canActivate: [requireSignedIn],
+    loadComponent: () => import('./features/circles/circle-detail').then((m) => m.CircleDetail),
+  },
+  {
+    path: 'activity',
+    title: 'Community activity · CircleShift',
+    canMatch: [requireRole('coordinator', 'admin')],
+    loadComponent: () => import('./features/metrics/activity-dashboard').then((m) => m.ActivityDashboard),
+  },
+  {
     path: 'moderation',
     title: 'Moderation · CircleShift',
     canMatch: [requireRole('moderator', 'admin')],
-    loadComponent: placeholder,
-    data: {
-      heading: 'Moderation',
-      summary: 'Reported content waiting for a human decision, and appeals.',
-    },
+    loadComponent: () => import('./features/moderation/moderation-queue').then((m) => m.ModerationQueue),
+  },
+  {
+    path: 'moderation/cases/:id',
+    title: 'Moderation case · CircleShift',
+    canMatch: [requireRole('moderator', 'admin')],
+    loadComponent: () => import('./features/moderation/moderation-case').then((m) => m.ModerationCase),
+  },
+  {
+    path: 'decisions',
+    title: 'Moderation decisions · CircleShift',
+    canActivate: [requireSignedIn],
+    loadComponent: () => import('./features/moderation/my-decisions').then((m) => m.MyDecisions),
   },
   {
     path: 'admin',

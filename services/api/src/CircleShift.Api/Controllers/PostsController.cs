@@ -84,7 +84,7 @@ public sealed class PostsController(PostService posts) : ControllerBase
         {
             if (!PostStatuses.TryParse(status, out var parsed))
             {
-                return Invalid("posts.status_invalid", "Filter by draft, published or archived.");
+                return Invalid("posts.status_invalid", "Filter by draft, published, archived or hidden.");
             }
 
             wanted = parsed;

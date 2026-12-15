@@ -3,7 +3,8 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 export const POST_KINDS = ['offer', 'request'] as const;
-export const POST_STATUSES = ['draft', 'published', 'archived'] as const;
+/** `hidden`: a moderator hid the post; only its author still sees it. */
+export const POST_STATUSES = ['draft', 'published', 'archived', 'hidden'] as const;
 export const SKILL_CATEGORIES = ['languages', 'technology', 'creative', 'home', 'career', 'wellbeing'] as const;
 
 export type PostKind = (typeof POST_KINDS)[number];

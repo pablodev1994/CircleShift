@@ -115,6 +115,229 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CircleShift.Domain.Circles.Circle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name_key");
+
+                    b.Property<Guid>("OrganizerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organizer_id");
+
+                    b.Property<string>("Topic")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("topic");
+
+                    b.HasKey("Id")
+                        .HasName("pk_circles");
+
+                    b.HasIndex("NameKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_circles_name_key");
+
+                    b.HasIndex("OrganizerId")
+                        .HasDatabaseName("ix_circles_organizer");
+
+                    b.ToTable("circles", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_circles_description", "char_length(description) <= 1000");
+
+                            t.HasCheckConstraint("ck_circles_name", "char_length(name) BETWEEN 3 AND 80 AND name = btrim(name)");
+
+                            t.HasCheckConstraint("ck_circles_name_key", "name_key = lower(name)");
+                        });
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Circles.CircleEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<int>("Capacity")
+                        .HasColumnType("integer")
+                        .HasColumnName("capacity");
+
+                    b.Property<Guid>("CircleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("circle_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<DateTimeOffset>("EndAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("end_at");
+
+                    b.Property<int>("ReservedCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("reserved_count");
+
+                    b.Property<DateTimeOffset>("StartAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_circle_events");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("StartAt")
+                        .HasDatabaseName("ix_circle_events_start");
+
+                    b.HasIndex("CircleId", "StartAt")
+                        .HasDatabaseName("ix_circle_events_circle_start");
+
+                    b.ToTable("circle_events", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_circle_events_cancelled_at", "(status = 'cancelled') = (cancelled_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_circle_events_capacity", "capacity BETWEEN 2 AND 50");
+
+                            t.HasCheckConstraint("ck_circle_events_length", "end_at - start_at BETWEEN make_interval(mins => 30) AND make_interval(mins => 240)");
+
+                            t.HasCheckConstraint("ck_circle_events_reserved", "reserved_count BETWEEN 0 AND capacity");
+
+                            t.HasCheckConstraint("ck_circle_events_status", "status IN ('scheduled', 'cancelled')");
+
+                            t.HasCheckConstraint("ck_circle_events_title", "char_length(title) BETWEEN 3 AND 80");
+
+                            t.HasCheckConstraint("ck_circle_events_version", "version >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Circles.CircleMembership", b =>
+                {
+                    b.Property<Guid>("CircleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("circle_id");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<DateTimeOffset>("JoinedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("joined_at");
+
+                    b.Property<DateTimeOffset?>("LeftAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("left_at");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("role");
+
+                    b.HasKey("CircleId", "MemberId")
+                        .HasName("pk_circle_memberships");
+
+                    b.HasIndex("MemberId", "CircleId")
+                        .HasDatabaseName("ix_circle_memberships_member");
+
+                    b.ToTable("circle_memberships", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_circle_memberships_left_at", "left_at IS NULL OR left_at >= joined_at");
+
+                            t.HasCheckConstraint("ck_circle_memberships_role", "role IN ('organizer', 'member')");
+                        });
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Circles.EventReservation", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTimeOffset>("ReservedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reserved_at");
+
+                    b.HasKey("EventId", "MemberId")
+                        .HasName("pk_event_reservations");
+
+                    b.HasIndex("ReservedAt")
+                        .HasDatabaseName("ix_event_reservations_reserved_at");
+
+                    b.HasIndex("MemberId", "EventId")
+                        .HasDatabaseName("ix_event_reservations_member");
+
+                    b.ToTable("event_reservations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_event_reservations_cancelled_at", "cancelled_at IS NULL OR cancelled_at >= reserved_at");
+                        });
+                });
+
             modelBuilder.Entity("CircleShift.Domain.Credits.CreditEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -885,6 +1108,312 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CircleShift.Domain.Moderation.ModerationAppeal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AppellantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("appellant_id");
+
+                    b.Property<Guid>("CaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("case_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by_id");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("decision_note");
+
+                    b.Property<string>("Statement")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("statement");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_moderation_appeals");
+
+                    b.HasIndex("AppellantId");
+
+                    b.HasIndex("CaseId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_moderation_appeals_case_id");
+
+                    b.HasIndex("DecidedById");
+
+                    b.ToTable("moderation_appeals", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_moderation_appeals_decision", "(status = 'pending') = (decided_at IS NULL) AND (decided_at IS NULL) = (decided_by_id IS NULL) AND (decided_at IS NULL) = (decision_note IS NULL)");
+
+                            t.HasCheckConstraint("ck_moderation_appeals_statement", "char_length(statement) BETWEEN 10 AND 1000");
+
+                            t.HasCheckConstraint("ck_moderation_appeals_status", "status IN ('pending', 'upheld', 'overturned')");
+                        });
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Moderation.ModerationCase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ClassifierModel")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("classifier_model");
+
+                    b.Property<string>("ClassifierStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("classifier_status");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by_id");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("decision_note");
+
+                    b.Property<string>("DecisionPolicyVersion")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("decision_policy_version");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("decision_reason");
+
+                    b.Property<string>("Disposition")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("disposition");
+
+                    b.Property<string>("Evidence")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("evidence");
+
+                    b.Property<DateTimeOffset>("LastReportedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_reported_at");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<string>("PolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("policy_version");
+
+                    b.Property<int>("ReportCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("report_count");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_id");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_id");
+
+                    b.Property<string>("TargetKind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("target_kind");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_moderation_cases");
+
+                    b.HasIndex("DecidedById");
+
+                    b.HasIndex("SubjectId")
+                        .HasDatabaseName("ix_moderation_cases_subject_id");
+
+                    b.HasIndex("Status", "OpenedAt")
+                        .HasDatabaseName("ix_moderation_cases_status_opened_at");
+
+                    b.HasIndex("TargetKind", "TargetId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_moderation_cases_open_target")
+                        .HasFilter("status = 'open'");
+
+                    b.ToTable("moderation_cases", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_moderation_cases_classifier_status", "classifier_status IN ('ok', 'unavailable', 'off')");
+
+                            t.HasCheckConstraint("ck_moderation_cases_decision", "(status = 'open') = (decided_at IS NULL) AND (decided_at IS NULL) = (disposition IS NULL) AND (decided_at IS NULL) = (decided_by_id IS NULL) AND (decided_at IS NULL) = (decision_reason IS NULL) AND (decided_at IS NULL) = (decision_policy_version IS NULL)");
+
+                            t.HasCheckConstraint("ck_moderation_cases_disposition", "disposition IS NULL OR disposition IN ('no_action', 'warning', 'content_hidden')");
+
+                            t.HasCheckConstraint("ck_moderation_cases_evidence_length", "char_length(evidence) <= 4000");
+
+                            t.HasCheckConstraint("ck_moderation_cases_hidden_posts_only", "disposition IS DISTINCT FROM 'content_hidden' OR target_kind = 'post'");
+
+                            t.HasCheckConstraint("ck_moderation_cases_no_action_reason", "disposition IS NULL OR ((disposition = 'no_action') = (decision_reason = 'no_violation'))");
+
+                            t.HasCheckConstraint("ck_moderation_cases_not_own_case", "decided_by_id IS NULL OR decided_by_id <> subject_id");
+
+                            t.HasCheckConstraint("ck_moderation_cases_reason", "decision_reason IS NULL OR decision_reason IN ('no_violation', 'harassment', 'hate_speech', 'sexual_content', 'contact_sharing', 'paid_service', 'spam', 'minor_safety', 'other')");
+
+                            t.HasCheckConstraint("ck_moderation_cases_report_count", "report_count >= 0");
+
+                            t.HasCheckConstraint("ck_moderation_cases_status", "status IN ('open', 'decided', 'appealed', 'closed')");
+
+                            t.HasCheckConstraint("ck_moderation_cases_target_kind", "target_kind IN ('post', 'message', 'profile')");
+                        });
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Moderation.ModerationReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("case_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("PolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("policy_version");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("ReporterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reporter_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_moderation_reports");
+
+                    b.HasIndex("CaseId", "ReporterId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_moderation_reports_case_reporter");
+
+                    b.HasIndex("ReporterId", "CreatedAt")
+                        .HasDatabaseName("ix_moderation_reports_reporter_created_at");
+
+                    b.ToTable("moderation_reports", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_moderation_reports_other_note", "reason <> 'other' OR note IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_moderation_reports_reason", "reason IN ('harassment', 'hate_speech', 'sexual_content', 'contact_sharing', 'paid_service', 'spam', 'minor_safety', 'other')");
+                        });
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Moderation.ModerationSuggestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("case_id");
+
+                    b.Property<double?>("Confidence")
+                        .HasColumnType("double precision")
+                        .HasColumnName("confidence");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("label");
+
+                    b.Property<int>("Length")
+                        .HasColumnType("integer")
+                        .HasColumnName("span_length");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("source");
+
+                    b.Property<int>("Start")
+                        .HasColumnType("integer")
+                        .HasColumnName("span_start");
+
+                    b.HasKey("Id")
+                        .HasName("pk_moderation_suggestions");
+
+                    b.HasIndex("CaseId")
+                        .HasDatabaseName("ix_moderation_suggestions_case_id");
+
+                    b.ToTable("moderation_suggestions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_moderation_suggestions_confidence", "confidence IS NULL OR (confidence >= 0 AND confidence <= 1)");
+
+                            t.HasCheckConstraint("ck_moderation_suggestions_label", "label IN ('harassment', 'hate_speech', 'sexual_content', 'contact_sharing', 'paid_service', 'spam', 'minor_safety')");
+
+                            t.HasCheckConstraint("ck_moderation_suggestions_span", "span_start >= 0 AND span_length > 0");
+                        });
+                });
+
             modelBuilder.Entity("CircleShift.Domain.Posts.Post", b =>
                 {
                     b.Property<Guid>("Id")
@@ -975,7 +1504,7 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_posts_session_minutes", "session_minutes BETWEEN 15 AND 180 AND session_minutes % 15 = 0");
 
-                            t.HasCheckConstraint("ck_posts_status", "status IN ('draft', 'published', 'archived')");
+                            t.HasCheckConstraint("ck_posts_status", "status IN ('draft', 'published', 'archived', 'hidden')");
 
                             t.HasCheckConstraint("ck_posts_title_length", "char_length(title) BETWEEN 5 AND 100");
 
@@ -1200,6 +1729,67 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_availability_windows_member");
                 });
 
+            modelBuilder.Entity("CircleShift.Domain.Circles.Circle", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_circles_organizer");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Circles.CircleEvent", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Circles.Circle", null)
+                        .WithMany()
+                        .HasForeignKey("CircleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_circle_events_circle");
+
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_circle_events_created_by");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Circles.CircleMembership", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Circles.Circle", null)
+                        .WithMany()
+                        .HasForeignKey("CircleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_circle_memberships_circle");
+
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_circle_memberships_member");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Circles.EventReservation", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Circles.CircleEvent", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_event_reservations_event");
+
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_event_reservations_member");
+                });
+
             modelBuilder.Entity("CircleShift.Domain.Credits.CreditEntry", b =>
                 {
                     b.HasOne("CircleShift.Domain.Credits.CreditJournal", null)
@@ -1393,6 +1983,72 @@ namespace CircleShift.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_message_outbox_message");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Moderation.ModerationAppeal", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("AppellantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_moderation_appeals_appellant");
+
+                    b.HasOne("CircleShift.Domain.Moderation.ModerationCase", null)
+                        .WithMany()
+                        .HasForeignKey("CaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_moderation_appeals_case");
+
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_moderation_appeals_decided_by");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Moderation.ModerationCase", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_moderation_cases_decided_by");
+
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("SubjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_moderation_cases_subject");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Moderation.ModerationReport", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Moderation.ModerationCase", null)
+                        .WithMany()
+                        .HasForeignKey("CaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_moderation_reports_case");
+
+                    b.HasOne("CircleShift.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("ReporterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_moderation_reports_reporter");
+                });
+
+            modelBuilder.Entity("CircleShift.Domain.Moderation.ModerationSuggestion", b =>
+                {
+                    b.HasOne("CircleShift.Domain.Moderation.ModerationCase", null)
+                        .WithMany()
+                        .HasForeignKey("CaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_moderation_suggestions_case");
                 });
 
             modelBuilder.Entity("CircleShift.Domain.Posts.Post", b =>

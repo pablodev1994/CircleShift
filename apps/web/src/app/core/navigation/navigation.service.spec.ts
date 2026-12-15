@@ -18,7 +18,17 @@ describe('NavigationService', () => {
 
   it('starts as a member and hides moderation and admin', () => {
     expect(nav.currentRole()).toBe('member');
-    expect(paths()).toEqual(['/', '/members', '/board', '/matches', '/exchanges', '/conversations', '/wallet']);
+    expect(paths()).toEqual(['/', '/members', '/board', '/matches', '/exchanges', '/conversations', '/wallet', '/circles']);
+  });
+
+  it('shows community activity to coordinators and admins only', () => {
+    expect(nav.canSee('/activity')).toBeFalse();
+    nav.setRole('coordinator');
+    expect(nav.canSee('/activity')).toBeTrue();
+    nav.setRole('moderator');
+    expect(nav.canSee('/activity')).toBeFalse();
+    nav.setRole('admin');
+    expect(nav.canSee('/activity')).toBeTrue();
   });
 
   it('shows moderation to moderators but not admin', () => {

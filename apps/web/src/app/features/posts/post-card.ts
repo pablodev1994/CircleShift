@@ -5,11 +5,12 @@ import { SessionService } from '../../core/auth/session.service';
 import type { Post } from '../../core/posts/posts.api';
 import { CATEGORY_LABELS, KIND_LABELS, formatMinutes } from '../../core/posts/post-rules';
 import { InvitePanel } from '../exchanges/invite-panel';
+import { ReportButton } from '../moderation/report-button';
 
 /** One offer or request on the board; signed-in members can invite the author from it. */
 @Component({
   selector: 'cs-post-card',
-  imports: [InvitePanel, RouterLink],
+  imports: [InvitePanel, ReportButton, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let item = post();
@@ -28,6 +29,7 @@ import { InvitePanel } from '../exchanges/invite-panel';
       </p>
       @if (canInvite()) {
         <cs-invite-panel [post]="item" />
+        <cs-report-button targetKind="post" [targetId]="item.id" />
       }
     </article>
   `,

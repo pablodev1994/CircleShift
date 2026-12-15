@@ -1,10 +1,12 @@
 using CircleShift.Domain.Accounts;
+using CircleShift.Domain.Circles;
 using CircleShift.Domain.Availability;
 using CircleShift.Domain.Credits;
 using CircleShift.Domain.Exchanges;
 using CircleShift.Domain.Matching;
 using CircleShift.Domain.Members;
 using CircleShift.Domain.Messaging;
+using CircleShift.Domain.Moderation;
 using CircleShift.Domain.Posts;
 using CircleShift.Domain.Sessions;
 using CircleShift.Domain.Skills;
@@ -55,6 +57,22 @@ public sealed class CircleShiftDbContext(DbContextOptions<CircleShiftDbContext> 
     public DbSet<Message> Messages => Set<Message>();
 
     public DbSet<MessageOutboxEntry> MessageOutbox => Set<MessageOutboxEntry>();
+
+    public DbSet<ModerationCase> ModerationCases => Set<ModerationCase>();
+
+    public DbSet<ModerationReport> ModerationReports => Set<ModerationReport>();
+
+    public DbSet<ModerationSuggestion> ModerationSuggestions => Set<ModerationSuggestion>();
+
+    public DbSet<ModerationAppeal> ModerationAppeals => Set<ModerationAppeal>();
+
+    public DbSet<Circle> Circles => Set<Circle>();
+
+    public DbSet<CircleMembership> CircleMemberships => Set<CircleMembership>();
+
+    public DbSet<CircleEvent> CircleEvents => Set<CircleEvent>();
+
+    public DbSet<EventReservation> EventReservations => Set<EventReservation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CircleShiftDbContext).Assembly);

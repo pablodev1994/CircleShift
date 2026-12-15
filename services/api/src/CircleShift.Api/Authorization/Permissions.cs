@@ -16,6 +16,7 @@ public static class Permissions
     public const string WalletViewOwn = "wallet.view_own";
     public const string CirclesManage = "circles.manage";
     public const string CircleSessionsApprove = "circles.approve_sessions";
+    public const string MetricsView = "metrics.view";
     public const string ModerationReview = "moderation.review";
     public const string ModerationAppeals = "moderation.appeals";
     public const string CatalogManage = "catalog.manage";
@@ -28,9 +29,9 @@ public static class Permissions
     public static IReadOnlyDictionary<CommunityRole, IReadOnlyList<string>> ByRole { get; } =
         new Dictionary<CommunityRole, IReadOnlyList<string>>
         {
-            [CommunityRole.Coordinator] = [CirclesManage, CircleSessionsApprove],
+            [CommunityRole.Coordinator] = [CirclesManage, CircleSessionsApprove, MetricsView],
             [CommunityRole.Moderator] = [ModerationReview, ModerationAppeals],
-            [CommunityRole.Admin] = [CirclesManage, ModerationReview, ModerationAppeals, CatalogManage, PoliciesManage, RolesManage],
+            [CommunityRole.Admin] = [CirclesManage, MetricsView, ModerationReview, ModerationAppeals, CatalogManage, PoliciesManage, RolesManage],
         };
 
     public static IReadOnlyList<string> All { get; } =

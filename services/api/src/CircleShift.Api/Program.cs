@@ -10,6 +10,7 @@ using CircleShift.Infrastructure.Accounts;
 using CircleShift.Infrastructure.Credits;
 using CircleShift.Infrastructure.Embeddings;
 using CircleShift.Infrastructure.Messaging;
+using CircleShift.Infrastructure.Moderation;
 using CircleShift.Infrastructure.Persistence;
 using CircleShift.Infrastructure.Seeding;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -26,6 +27,7 @@ var redis = builder.Configuration.GetConnectionString("Redis")
 builder.Services.AddCircleShiftInfrastructure(postgres);
 builder.Services.AddCircleShiftEmbeddings(builder.Configuration);
 builder.Services.AddCircleShiftMessaging(builder.Configuration);
+builder.Services.AddCircleShiftModeration(builder.Configuration);
 builder.Services.AddCircleShiftAuth(builder.Configuration);
 builder.Services
     .AddControllers(options =>

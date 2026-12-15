@@ -74,9 +74,9 @@ public sealed class Post
     public void Edit(int expectedVersion, PostContent content, DateTimeOffset now)
     {
         CheckVersion(expectedVersion);
-        if (Status == PostStatus.Archived)
+        if (Status is PostStatus.Archived or PostStatus.Hidden)
         {
-            throw new DomainException("post.not_editable", "Archived posts cannot be edited.");
+            throw new DomainException("post.not_editable", $"{(Status == PostStatus.Hidden ? "Posts hidden by a moderator" : "Archived posts")} cannot be edited.");
         }
 
         Apply(content, now);
@@ -109,6 +109,38 @@ public sealed class Post
         ArchivedAt = now.ToUniversalTime();
         UpdatedAt = now.ToUniversalTime();
         Version++;
+    }
+
+    /// <summary>
+    /// A moderator's "content hidden" decision: a published post leaves the
+    /// board, matches and invitations. Returns false (nothing changes) when the
+    /// post is no longer published, for example because its author archived it.
+    /// </summary>
+    public bool HideByModerator(DateTimeOffset now)
+    {
+        if (Status != PostStatus.Published)
+        {
+            return false;
+        }
+
+        Status = PostStatus.Hidden;
+        UpdatedAt = now.ToUniversalTime();
+        Version++;
+        return true;
+    }
+
+    /// <summary>An overturned appeal publishes a hidden post again; returns false when it is not hidden.</summary>
+    public bool RestoreByModerator(DateTimeOffset now)
+    {
+        if (Status != PostStatus.Hidden)
+        {
+            return false;
+        }
+
+        Status = PostStatus.Published;
+        UpdatedAt = now.ToUniversalTime();
+        Version++;
+        return true;
     }
 
     private void CheckVersion(int expectedVersion)

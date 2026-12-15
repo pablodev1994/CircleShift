@@ -36,6 +36,7 @@ export const STATUS_LABELS: Readonly<Record<PostStatus, string>> = {
   draft: 'Draft',
   published: 'Published',
   archived: 'Archived',
+  hidden: 'Hidden by a moderator',
 };
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
