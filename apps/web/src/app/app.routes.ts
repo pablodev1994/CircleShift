@@ -113,6 +113,30 @@ export const routes: Routes = [
     loadComponent: () => import('./features/wallet/wallet-page').then((m) => m.WalletPage),
   },
   {
+    path: 'circles',
+    title: 'Circles · CircleShift',
+    canActivate: [requireSignedIn],
+    loadComponent: () => import('./features/circles/circle-list').then((m) => m.CircleList),
+  },
+  {
+    path: 'circles/events/:id',
+    title: 'Circle event · CircleShift',
+    canActivate: [requireSignedIn],
+    loadComponent: () => import('./features/circles/circle-event').then((m) => m.CircleEventPage),
+  },
+  {
+    path: 'circles/:id',
+    title: 'Circle · CircleShift',
+    canActivate: [requireSignedIn],
+    loadComponent: () => import('./features/circles/circle-detail').then((m) => m.CircleDetail),
+  },
+  {
+    path: 'activity',
+    title: 'Community activity · CircleShift',
+    canMatch: [requireRole('coordinator', 'admin')],
+    loadComponent: () => import('./features/metrics/activity-dashboard').then((m) => m.ActivityDashboard),
+  },
+  {
     path: 'moderation',
     title: 'Moderation · CircleShift',
     canMatch: [requireRole('moderator', 'admin')],
