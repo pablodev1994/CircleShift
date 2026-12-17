@@ -104,6 +104,8 @@ flowchart LR
 - [Circle events and community metrics](docs/circles/events-and-metrics.md): seat rules, the circle pages and what each dashboard figure means, checked by a test
 - [Backup, restore and restart rehearsal](docs/operations/backup-and-restore.md): dumping, restoring into a new database, the ledger checks and the rehearsal script
 - [Input abuse and dependency checks](docs/security/input-and-dependency-checks.md): the route-wide input scan, what it fixed, and NuGet vulnerability triage
+- [v1 release scope](docs/release/v1-scope.md): acceptance matrix with evidence, frozen API routes, demo reset and the v1.1 backlog, checked by a test
+- [Changelog](CHANGELOG.md): generated from the merged branches by `scripts/changelog.py`
 
 ## Getting started
 

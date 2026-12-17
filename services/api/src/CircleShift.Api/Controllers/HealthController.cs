@@ -1,3 +1,4 @@
+using System.Reflection;
 using CircleShift.Api.Health;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,8 +12,11 @@ namespace CircleShift.Api.Controllers;
 [Produces("application/json")]
 public sealed class HealthController(HealthCheckService healthChecks) : ControllerBase
 {
+    // The informational version keeps the pre-release label (1.0.0-rc.1); the
+    // assembly version would drop it.
     private static readonly string Version =
-        typeof(HealthController).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+        typeof(HealthController).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
+        ?? "0.0.0";
 
     /// <summary>The process is up and serving requests. No dependencies are checked.</summary>
     [HttpGet("live")]

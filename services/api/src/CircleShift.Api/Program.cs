@@ -143,6 +143,43 @@ if (args is ["seed", .. var seedOptions])
     return 0;
 }
 
+// `dotnet run -- reset-demo --yes` empties every table and seeds the demo
+// scenario again (catalog, demo members, roles, availability, accounts). Only
+// in Development or with CIRCLESHIFT_PUBLIC_DEMO=true, only with --yes and a
+// demo password, and never on a database holding non-demo members; all of
+// that is checked before anything is deleted. Exit 0 done, 1 refused.
+if (args is ["reset-demo", .. var resetOptions])
+{
+    var publicDemo = string.Equals(Environment.GetEnvironmentVariable("CIRCLESHIFT_PUBLIC_DEMO"), "true", StringComparison.OrdinalIgnoreCase);
+    if (!app.Environment.IsDevelopment() && !publicDemo)
+    {
+        Console.Error.WriteLine("reset-demo runs only in Development or with CIRCLESHIFT_PUBLIC_DEMO=true.");
+        return 1;
+    }
+
+    if (!resetOptions.Contains("--yes"))
+    {
+        Console.Error.WriteLine("reset-demo deletes every row; pass --yes to confirm.");
+        return 1;
+    }
+
+    await using var scope = app.Services.CreateAsyncScope();
+    try
+    {
+        var result = await scope.ServiceProvider.GetRequiredService<DemoReset>()
+            .ResetAsync(Environment.GetEnvironmentVariable("CIRCLESHIFT_DEMO_PASSWORD"));
+        Console.WriteLine(
+            $"Tables emptied: {result.TablesEmptied}; skills: {result.Seeded.SkillsAdded}; demo members: {result.Seeded.MembersAdded}; " +
+            $"roles: {result.Seeded.RolesAdded}; accounts: {result.Seeded.AccountsAdded}; weekly availabilities: {result.Seeded.AvailabilityAdded}");
+        return 0;
+    }
+    catch (DomainException error)
+    {
+        Console.Error.WriteLine($"{error.Code}: {error.Message}");
+        return 1;
+    }
+}
+
 // `dotnet run -- bootstrap-admin <email>` makes a registered member the first
 // admin. It refuses once a verified admin exists; after that, admins grant roles.
 if (args is ["bootstrap-admin", var adminEmail])

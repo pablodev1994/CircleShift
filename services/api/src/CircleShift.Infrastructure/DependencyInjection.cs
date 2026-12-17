@@ -51,6 +51,7 @@ public static class DependencyInjection
         services.AddScoped<CircleService>();
         services.AddScoped<CommunityMetricsService>();
         services.AddScoped<DemoDataSeeder>();
+        services.AddScoped<DemoReset>();
         return services;
     }
 }

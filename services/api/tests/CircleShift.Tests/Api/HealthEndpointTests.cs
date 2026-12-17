@@ -17,7 +17,7 @@ public sealed class HealthEndpointTests(ApiFactory factory) : IClassFixture<ApiF
         var body = await response.Content.ReadFromJsonAsync<HealthStatusResponse>();
         Assert.NotNull(body);
         Assert.Equal("Healthy", body.Status);
-        Assert.Equal("0.1.0", body.Version);
+        Assert.Equal("1.0.0-rc.1", body.Version);
         Assert.Empty(body.Checks);
     }
 
