@@ -1,0 +1,6 @@
+# Python is only used for operations scripts (scripts/).
+line-length = 130
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP"]

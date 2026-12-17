@@ -102,6 +102,8 @@ flowchart LR
 - [Staging deployment](docs/operations/staging.md): container images, configuration, release steps and the exchange walkthrough
 - [Observability and block enforcement](docs/operations/observability.md): metrics, traces and log rules; where a block stops each action
 - [Circle events and community metrics](docs/circles/events-and-metrics.md): seat rules, the circle pages and what each dashboard figure means, checked by a test
+- [Backup, restore and restart rehearsal](docs/operations/backup-and-restore.md): dumping, restoring into a new database, the ledger checks and the rehearsal script
+- [Input abuse and dependency checks](docs/security/input-and-dependency-checks.md): the route-wide input scan, what it fixed, and NuGet vulnerability triage
 
 ## Getting started
 

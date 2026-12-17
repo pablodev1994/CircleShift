@@ -1,6 +1,7 @@
 using CircleShift.Api.Authorization;
 using CircleShift.Api.Errors;
 using CircleShift.Api.Health;
+using CircleShift.Api.Http;
 using CircleShift.Api.Realtime;
 using CircleShift.Application.Abstractions;
 using CircleShift.Domain;
@@ -34,7 +35,19 @@ builder.Services
     {
         // Cookie sessions need CSRF protection on every unsafe method.
         options.Filters.Add<CsrfValidationFilter>();
+
+        // The framework's binding messages quote the submitted value; error
+        // envelopes name the field only, so caller input is never echoed.
+        var messages = options.ModelBindingMessageProvider;
+        messages.SetAttemptedValueIsInvalidAccessor((_, field) => $"The value is not valid for {field}.");
+        messages.SetNonPropertyAttemptedValueIsInvalidAccessor(_ => "The value is not valid.");
+        messages.SetUnknownValueIsInvalidAccessor(field => $"The value is not valid for {field}.");
+        messages.SetValueIsInvalidAccessor(_ => "The value is not valid.");
+        messages.SetValueMustBeANumberAccessor(field => $"The field {field} must be a number.");
+        messages.SetMissingKeyOrValueAccessor(() => "A value is required.");
     })
+    // JSON reader messages name .NET types and positions; use the generic text instead.
+    .AddJsonOptions(options => options.AllowInputFormatterExceptionMessages = false)
     .ConfigureApiBehaviorOptions(options =>
         options.InvalidModelStateResponseFactory = context =>
         {
@@ -202,6 +215,7 @@ if (trustedProxyHops > 0)
     app.UseForwardedHeaders();
 }
 
+app.UseCircleShiftSecurityHeaders();
 app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())

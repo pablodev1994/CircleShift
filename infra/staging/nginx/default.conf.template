@@ -36,6 +36,10 @@ server {
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $forwarded_proto;
         client_max_body_size 1m;
+        # The API sends these too; the server-level values above replace them.
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Referrer-Policy;
     }
 
     # SignalR: WebSockets first, long polling as the fallback. Long polls hold a
@@ -51,6 +55,10 @@ server {
         proxy_read_timeout 120s;
         proxy_send_timeout 120s;
         proxy_buffering off;
+        # The API sends these too; the server-level values above replace them.
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Referrer-Policy;
     }
 
     # Health endpoints stay on the private network (the platform probes the API directly).
