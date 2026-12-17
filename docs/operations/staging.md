@@ -17,7 +17,7 @@ flowchart LR
 
 | Part | Image / service | Notes |
 |---|---|---|
-| Web | `Dockerfile` target `web` (nginx-unprivileged, port 8080) | Serves the Angular build; forwards `/api/` and `/hubs/` (WebSocket upgrade, 120 s read timeout for long polling) to `API_UPSTREAM`; `/healthz` for the platform; `/health/` is not exposed publicly. |
+| Web | `Dockerfile` target `web` (nginx-unprivileged, port 8080) | Serves the Angular build; forwards `/api/` and `/hubs/` (WebSocket upgrade, 120 s read timeout for long polling) to `API_UPSTREAM`; `/healthz` for the platform; `/health/live` (status + version only) is public, other `/health/` paths are not; HSTS when the edge forwarded https. |
 | API | `Dockerfile` target `api` (aspnet 9, non-root, port 8080) | `ASPNETCORE_ENVIRONMENT=Staging`. Commands: no argument = serve; `migrate`; `seed`; `relay-messages`; `settle-sessions`; `reembed`. |
 | PostgreSQL | managed PostgreSQL 17 with the `vector` extension | The only source of truth. Back it up daily. |
 | Redis | managed Redis 7.4 | Readiness checks it; not yet a SignalR backplane. |
@@ -122,6 +122,7 @@ own machine; keep it `true` behind TLS. Stop with
 ## Not done yet
 
 - No hosted staging environment exists; these steps have been rehearsed
-  locally (published API + nginx config) but not on a cloud platform.
+  locally (published API + nginx config) but not on a cloud platform. The
+  [public demo](public-demo.md) adds a TLS edge and a smoke check on top.
 - No SignalR Redis backplane (single API instance), no push notifications.
 - No automated image build/publish workflow.

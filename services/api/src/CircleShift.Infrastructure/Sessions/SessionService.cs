@@ -6,6 +6,7 @@ using CircleShift.Domain.Exchanges;
 using CircleShift.Domain.Sessions;
 using CircleShift.Infrastructure.Credits;
 using CircleShift.Infrastructure.Exchanges;
+using CircleShift.Infrastructure.Observability;
 using CircleShift.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -57,6 +58,8 @@ public sealed class SessionService(
 
             if (await BlockedAsync(exchange.RequesterId, exchange.RecipientId, cancellationToken))
             {
+                CircleShiftTelemetry.BlockRefused(CircleShiftTelemetry.Surfaces.SessionBook);
+                logger.LogInformation("Block refused {Surface} on exchange {ExchangeId}", CircleShiftTelemetry.Surfaces.SessionBook, exchange.Id);
                 throw new DomainException("exchange.unavailable", "This exchange can no longer be scheduled.");
             }
 

@@ -4,6 +4,7 @@ using CircleShift.Domain.Availability;
 using CircleShift.Domain.Exchanges;
 using CircleShift.Domain.Members;
 using CircleShift.Domain.Posts;
+using CircleShift.Infrastructure.Observability;
 using CircleShift.Infrastructure.Persistence;
 using CircleShift.Infrastructure.Sessions;
 using Microsoft.EntityFrameworkCore;
@@ -148,7 +149,7 @@ public sealed class ExchangeService(
         // A block placed after the invitation stops it from going further, without saying who blocked whom.
         if (exchange.Status == ExchangeStatus.Proposed && await BlockedAsync(exchange.RequesterId, exchange.RecipientId, cancellationToken))
         {
-            throw new DomainException("exchange.unavailable", "This invitation can no longer be accepted.");
+            throw BlockRefusal(CircleShiftTelemetry.Surfaces.ExchangeAccept, exchange.Id, "This invitation can no longer be accepted.");
         }
 
         return await ApplyAsync(memberId, exchange, exchange.Accept(memberId, expectedVersion, clock.UtcNow), cancellationToken);
@@ -216,6 +217,12 @@ public sealed class ExchangeService(
         if (!exchange.Status.IsOpen())
         {
             throw new DomainException("exchange.invalid_transition", $"A {exchange.Status.ToName()} exchange has no slots to plan.");
+        }
+
+        // Suggestions are built from both members' private weekly windows; after a block neither side learns the other's free time.
+        if (await BlockedAsync(exchange.Requester.Id, exchange.Recipient.Id, cancellationToken))
+        {
+            throw BlockRefusal(CircleShiftTelemetry.Surfaces.ExchangeSlots, exchange.Id, "This exchange can no longer be scheduled.");
         }
 
         var now = clock.UtcNow;
@@ -342,6 +349,14 @@ public sealed class ExchangeService(
         db.MemberBlocks.AnyAsync(
             block => (block.BlockerId == first && block.BlockedId == second) || (block.BlockerId == second && block.BlockedId == first),
             cancellationToken);
+
+    /// <summary>Counts and logs a refusal caused by a block (ids and surface only), without saying who blocked whom.</summary>
+    private DomainException BlockRefusal(string surface, Guid exchangeId, string message)
+    {
+        CircleShiftTelemetry.BlockRefused(surface);
+        logger.LogInformation("Block refused {Surface} on exchange {ExchangeId}", surface, exchangeId);
+        return new DomainException("exchange.unavailable", message);
+    }
 
     private async Task<string> ZoneOfAsync(Guid memberId, List<AvailabilityWindow> windows, CancellationToken cancellationToken) =>
         windows.Count > 0

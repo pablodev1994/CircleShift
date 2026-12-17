@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using CircleShift.Application.Abstractions;
 using CircleShift.Domain;
 using CircleShift.Domain.Exchanges;
 using CircleShift.Domain.Messaging;
+using CircleShift.Infrastructure.Observability;
 using CircleShift.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -56,7 +58,7 @@ public sealed class ConversationService(
         var (conversation, members) = Conversation.Open(Guid.NewGuid(), exchange, clock.UtcNow);
         if (await BlockedAsync(exchange.RequesterId, exchange.RecipientId, cancellationToken))
         {
-            throw Unavailable();
+            throw BlockRefusal(CircleShiftTelemetry.Surfaces.ConversationOpen, exchange.Id);
         }
 
         db.Conversations.Add(conversation);
@@ -118,6 +120,36 @@ public sealed class ConversationService(
         Guid clientMessageId,
         string? body,
         CancellationToken cancellationToken = default)
+    {
+        // One span per send; its tags are ids and outcomes, never the message text.
+        using var activity = CircleShiftTelemetry.Activities.StartActivity("conversation.send");
+        activity?.SetTag("circleshift.conversation_id", conversationId);
+        try
+        {
+            var result = await SendCoreAsync(senderId, conversationId, clientMessageId, body, cancellationToken);
+            activity?.SetTag("circleshift.message.sequence", result.Message.Sequence);
+            activity?.SetTag("circleshift.message.replayed", result.Replayed);
+            if (!result.Replayed)
+            {
+                CircleShiftTelemetry.MessagesStored.Add(1);
+            }
+
+            return result;
+        }
+        catch (DomainException refused)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error, refused.Code);
+            CircleShiftTelemetry.MessagesRefused.Add(1, new KeyValuePair<string, object?>("code", refused.Code));
+            throw;
+        }
+    }
+
+    private async Task<SendResult> SendCoreAsync(
+        Guid senderId,
+        Guid conversationId,
+        Guid clientMessageId,
+        string? body,
+        CancellationToken cancellationToken)
     {
         if (clientMessageId == Guid.Empty)
         {
@@ -334,7 +366,7 @@ public sealed class ConversationService(
                         || (block.BlockedId == senderId && others.Contains(block.BlockerId)),
                     cancellationToken))
             {
-                throw Unavailable();
+                throw BlockRefusal(CircleShiftTelemetry.Surfaces.ConversationSend, conversationId);
             }
 
             var message = conversation.Append(Guid.NewGuid(), senderId, clientMessageId, body, clock.UtcNow);
@@ -498,6 +530,14 @@ public sealed class ConversationService(
         error.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation };
 
     private static DomainException NotFound() => new("conversation.not_found", "No conversation with this id.");
+
+    /// <summary>Counts and logs a refusal caused by a block (ids and surface only), without saying who blocked whom.</summary>
+    private DomainException BlockRefusal(string surface, Guid subjectId)
+    {
+        CircleShiftTelemetry.BlockRefused(surface);
+        logger.LogInformation("Block refused {Surface} on {SubjectId}", surface, subjectId);
+        return Unavailable();
+    }
 
     private static DomainException Unavailable() =>
         new("conversation.unavailable", "You can't send messages in this conversation.");

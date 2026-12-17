@@ -67,6 +67,18 @@ The seed is idempotent: a second run reports 0 of everything added. It refuses
 to run if a catalog slug already belongs to a different id, or if
 `CIRCLESHIFT_DEMO_PASSWORD` is shorter than 12 characters.
 
+To put a demo database back to that starting point (every table emptied, then
+the same catalog, members, roles, weeks and accounts):
+
+```bash
+CIRCLESHIFT_DEMO_PASSWORD='pick-12+-characters' ASPNETCORE_ENVIRONMENT=Development \
+  dotnet run --project src/CircleShift.Api -- reset-demo --yes
+```
+
+It refuses before deleting anything outside Development (unless
+`CIRCLESHIFT_PUBLIC_DEMO=true`), without `--yes` or a demo password, and on a
+database that holds any member who is not a demo member.
+
 To make a member you registered yourself the first admin (refused once a
 verified admin exists):
 

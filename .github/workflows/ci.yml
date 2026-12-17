@@ -36,6 +36,10 @@ jobs:
         run: dotnet test CircleShift.sln --configuration Release --no-build --logger "trx;LogFileName=results.trx"
       - name: Model and migrations are in sync
         run: dotnet ef migrations has-pending-model-changes --project src/CircleShift.Infrastructure --startup-project src/CircleShift.Api
+      - name: No known vulnerable NuGet packages
+        run: |
+          dotnet list CircleShift.sln package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
+          if grep -q "has the following vulnerable packages" vulnerable.txt; then exit 1; fi
 
   web:
     name: Web (lint, unit tests, build)
@@ -85,6 +89,103 @@ jobs:
           done
           cat api.log
           exit 1
+      - name: Stop services
+        if: always()
+        run: docker compose down -v
+
+  ops-scripts:
+    name: Operations scripts (lint, unit tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff==0.17.6
+      - run: ruff check scripts
+      - run: ruff format --check scripts
+      - run: python -m unittest discover -s scripts
+
+  public-demo-config:
+    name: Public demo configuration (Compose, nginx)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose files merge
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+          CIRCLESHIFT_DEMO_PASSWORD: ci-only-demo-password-16
+          DEMO_HOST: demo.test
+          DEMO_CERT_DIR: ${{ runner.temp }}/certs
+        run: docker compose -f compose.yaml -f compose.demo.yaml --profile staging --profile demo config --quiet
+      - name: Edge and web nginx templates pass nginx -t
+        run: |
+          certs="$RUNNER_TEMP/certs"; mkdir -p "$certs"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=demo.test" \
+            -keyout "$certs/privkey.pem" -out "$certs/fullchain.pem"
+          chmod 644 "$certs"/*.pem
+          image=nginxinc/nginx-unprivileged:1.27-alpine
+          docker run --rm --add-host web:127.0.0.1 -e DEMO_HOST=demo.test -e WEB_UPSTREAM=http://web:8080 \
+            -v "$PWD/infra/public-demo/edge.conf.template:/etc/nginx/templates/default.conf.template:ro" \
+            -v "$certs:/etc/nginx/certs:ro" "$image" nginx -t
+          docker run --rm --add-host api:127.0.0.1 -e API_UPSTREAM=http://api:8080 \
+            -v "$PWD/infra/staging/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro" \
+            "$image" nginx -t
+
+  restore-rehearsal:
+    name: Restore and restart rehearsal
+    runs-on: ubuntu-latest
+    needs: [api, ops-scripts]
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: circleshift
+      PGPASSWORD: change-me-locally
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Start PostgreSQL 17 and Redis
+        run: |
+          cp .env.example .env
+          docker compose up -d --wait
+      # pg_dump must be at least the server's major version.
+      - name: Install PostgreSQL 17 client tools
+        run: |
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+      - name: Publish the API
+        run: dotnet publish services/api/src/CircleShift.Api --configuration Release --output "$RUNNER_TEMP/api"
+      - name: Migrate, seed and add rehearsal data
+        working-directory: ${{ runner.temp }}/api
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ASPNETCORE_URLS: http://127.0.0.1:5080
+          Auth__SecureCookies: "false"
+          ConnectionStrings__Postgres: Host=127.0.0.1;Port=5432;Database=circleshift;Username=circleshift;Password=change-me-locally
+          ConnectionStrings__Redis: 127.0.0.1:6379
+        run: |
+          dotnet CircleShift.Api.dll migrate
+          dotnet CircleShift.Api.dll seed
+          dotnet CircleShift.Api.dll > api.log 2>&1 &
+          api=$!
+          for attempt in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:5080/health/live > /dev/null && break
+            sleep 1
+          done
+          python "$GITHUB_WORKSPACE/scripts/rehearsal_data.py" --api-url http://127.0.0.1:5080 --database circleshift || { cat api.log; exit 1; }
+          kill "$api"
+      - name: Dump, restore into a new database and restart the recovery jobs
+        run: |
+          python scripts/restore_rehearsal.py \
+            --source-db circleshift --target-db circleshift_restore \
+            --pg-bin /usr/lib/postgresql/17/bin \
+            --api "dotnet CircleShift.Api.dll" --api-dir "$RUNNER_TEMP/api"
       - name: Stop services
         if: always()
         run: docker compose down -v

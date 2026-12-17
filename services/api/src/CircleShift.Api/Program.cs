@@ -1,6 +1,8 @@
 using CircleShift.Api.Authorization;
+using CircleShift.Api.Deployment;
 using CircleShift.Api.Errors;
 using CircleShift.Api.Health;
+using CircleShift.Api.Http;
 using CircleShift.Api.Realtime;
 using CircleShift.Application.Abstractions;
 using CircleShift.Domain;
@@ -34,7 +36,19 @@ builder.Services
     {
         // Cookie sessions need CSRF protection on every unsafe method.
         options.Filters.Add<CsrfValidationFilter>();
+
+        // The framework's binding messages quote the submitted value; error
+        // envelopes name the field only, so caller input is never echoed.
+        var messages = options.ModelBindingMessageProvider;
+        messages.SetAttemptedValueIsInvalidAccessor((_, field) => $"The value is not valid for {field}.");
+        messages.SetNonPropertyAttemptedValueIsInvalidAccessor(_ => "The value is not valid.");
+        messages.SetUnknownValueIsInvalidAccessor(field => $"The value is not valid for {field}.");
+        messages.SetValueIsInvalidAccessor(_ => "The value is not valid.");
+        messages.SetValueMustBeANumberAccessor(field => $"The field {field} must be a number.");
+        messages.SetMissingKeyOrValueAccessor(() => "A value is required.");
     })
+    // JSON reader messages name .NET types and positions; use the generic text instead.
+    .AddJsonOptions(options => options.AllowInputFormatterExceptionMessages = false)
     .ConfigureApiBehaviorOptions(options =>
         options.InvalidModelStateResponseFactory = context =>
         {
@@ -82,6 +96,24 @@ if (trustedProxyHops > 0)
 
 var app = builder.Build();
 
+// A public demo refuses every command (serve included) while its settings
+// would be unsafe on the internet. Codes only; see docs/operations/public-demo.md.
+var publicDemo = PublicDemoChecks.IsEnabled(Environment.GetEnvironmentVariable(PublicDemoChecks.EnvironmentVariable));
+var publicDemoProblems = PublicDemoChecks.Problems(
+    app.Configuration,
+    app.Environment.IsDevelopment(),
+    Environment.GetEnvironmentVariable(PublicDemoChecks.EnvironmentVariable),
+    Environment.GetEnvironmentVariable(PublicDemoChecks.DemoPasswordVariable));
+if (publicDemoProblems.Count > 0)
+{
+    foreach (var problem in publicDemoProblems)
+    {
+        Console.Error.WriteLine($"public_demo: {problem}");
+    }
+
+    return 1;
+}
+
 // `dotnet CircleShift.Api.dll migrate` applies pending EF Core migrations and
 // exits (the staging release step; the API never migrates on start-up).
 if (args is ["migrate"])
@@ -95,14 +127,15 @@ if (args is ["migrate"])
 }
 
 // `dotnet run -- seed [--demo-members]` loads the canonical skill catalog
-// (and, in Development only, the fictional demo members with their persona
-// roles; sign-in accounts too when CIRCLESHIFT_DEMO_PASSWORD is set), then exits.
+// (and, in Development or on the public demo only, the fictional demo members
+// with their persona roles; sign-in accounts too when CIRCLESHIFT_DEMO_PASSWORD
+// is set), then exits.
 if (args is ["seed", .. var seedOptions])
 {
     var includeDemoMembers = seedOptions.Contains("--demo-members");
-    if (includeDemoMembers && !app.Environment.IsDevelopment())
+    if (includeDemoMembers && !app.Environment.IsDevelopment() && !publicDemo)
     {
-        Console.Error.WriteLine("Demo members are only seeded in the Development environment.");
+        Console.Error.WriteLine("Demo members are only seeded in Development or with CIRCLESHIFT_PUBLIC_DEMO=true.");
         return 1;
     }
 
@@ -128,6 +161,42 @@ if (args is ["seed", .. var seedOptions])
     }
 
     return 0;
+}
+
+// `dotnet run -- reset-demo --yes` empties every table and seeds the demo
+// scenario again (catalog, demo members, roles, availability, accounts). Only
+// in Development or with CIRCLESHIFT_PUBLIC_DEMO=true, only with --yes and a
+// demo password, and never on a database holding non-demo members; all of
+// that is checked before anything is deleted. Exit 0 done, 1 refused.
+if (args is ["reset-demo", .. var resetOptions])
+{
+    if (!app.Environment.IsDevelopment() && !publicDemo)
+    {
+        Console.Error.WriteLine("reset-demo runs only in Development or with CIRCLESHIFT_PUBLIC_DEMO=true.");
+        return 1;
+    }
+
+    if (!resetOptions.Contains("--yes"))
+    {
+        Console.Error.WriteLine("reset-demo deletes every row; pass --yes to confirm.");
+        return 1;
+    }
+
+    await using var scope = app.Services.CreateAsyncScope();
+    try
+    {
+        var result = await scope.ServiceProvider.GetRequiredService<DemoReset>()
+            .ResetAsync(Environment.GetEnvironmentVariable("CIRCLESHIFT_DEMO_PASSWORD"));
+        Console.WriteLine(
+            $"Tables emptied: {result.TablesEmptied}; skills: {result.Seeded.SkillsAdded}; demo members: {result.Seeded.MembersAdded}; " +
+            $"roles: {result.Seeded.RolesAdded}; accounts: {result.Seeded.AccountsAdded}; weekly availabilities: {result.Seeded.AvailabilityAdded}");
+        return 0;
+    }
+    catch (DomainException error)
+    {
+        Console.Error.WriteLine($"{error.Code}: {error.Message}");
+        return 1;
+    }
 }
 
 // `dotnet run -- bootstrap-admin <email>` makes a registered member the first
@@ -202,6 +271,7 @@ if (trustedProxyHops > 0)
     app.UseForwardedHeaders();
 }
 
+app.UseCircleShiftSecurityHeaders();
 app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
