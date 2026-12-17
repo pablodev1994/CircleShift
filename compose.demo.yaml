@@ -1,0 +1,54 @@
+# Public demo on one host: the staging images plus a TLS edge, demo members
+# and a reset job. See docs/operations/public-demo.md.
+#   docker compose -f compose.yaml -f compose.demo.yaml --profile staging --profile demo up -d --build --wait
+# Nightly reset (host cron):
+#   docker compose -f compose.yaml -f compose.demo.yaml --profile demo run --rm demo-reset
+x-demo-env: &demo-env
+  ASPNETCORE_ENVIRONMENT: Staging
+  ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=circleshift;Username=circleshift;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+  ConnectionStrings__Redis: redis:6379,abortConnect=false
+  Auth__SecureCookies: "true"
+  # Edge → web → API: the API trusts the two proxies in front of it.
+  Deployment__TrustedProxyHops: "2"
+  Embeddings__Provider: mock
+  Moderation__Classifier: mock
+  CIRCLESHIFT_PUBLIC_DEMO: "true"
+  CIRCLESHIFT_DEMO_PASSWORD: ${CIRCLESHIFT_DEMO_PASSWORD:?Set a 16+ character CIRCLESHIFT_DEMO_PASSWORD in .env}
+
+services:
+  migrate:
+    environment: *demo-env
+
+  seed:
+    command: ["seed", "--demo-members"]
+    environment: *demo-env
+
+  api:
+    environment: *demo-env
+
+  web:
+    # Only the edge is published.
+    ports: !reset []
+
+  edge:
+    profiles: ["demo"]
+    image: nginxinc/nginx-unprivileged:1.27-alpine
+    environment:
+      DEMO_HOST: ${DEMO_HOST:?Set DEMO_HOST in .env}
+      WEB_UPSTREAM: http://web:8080
+    volumes:
+      - ./infra/public-demo/edge.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ${DEMO_CERT_DIR:?Set DEMO_CERT_DIR to the folder with fullchain.pem and privkey.pem}:/etc/nginx/certs:ro
+    ports:
+      - "80:8080"
+      - "443:8443"
+    depends_on:
+      - web
+
+  demo-reset:
+    profiles: ["demo"]
+    image: circleshift-api:local
+    command: ["reset-demo", "--yes"]
+    environment: *demo-env
+    depends_on:
+      postgres: { condition: service_healthy }

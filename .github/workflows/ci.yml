@@ -106,6 +106,32 @@ jobs:
       - run: ruff format --check scripts
       - run: python -m unittest discover -s scripts
 
+  public-demo-config:
+    name: Public demo configuration (Compose, nginx)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose files merge
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+          CIRCLESHIFT_DEMO_PASSWORD: ci-only-demo-password-16
+          DEMO_HOST: demo.test
+          DEMO_CERT_DIR: ${{ runner.temp }}/certs
+        run: docker compose -f compose.yaml -f compose.demo.yaml --profile staging --profile demo config --quiet
+      - name: Edge and web nginx templates pass nginx -t
+        run: |
+          certs="$RUNNER_TEMP/certs"; mkdir -p "$certs"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=demo.test" \
+            -keyout "$certs/privkey.pem" -out "$certs/fullchain.pem"
+          chmod 644 "$certs"/*.pem
+          image=nginxinc/nginx-unprivileged:1.27-alpine
+          docker run --rm --add-host web:127.0.0.1 -e DEMO_HOST=demo.test -e WEB_UPSTREAM=http://web:8080 \
+            -v "$PWD/infra/public-demo/edge.conf.template:/etc/nginx/templates/default.conf.template:ro" \
+            -v "$certs:/etc/nginx/certs:ro" "$image" nginx -t
+          docker run --rm --add-host api:127.0.0.1 -e API_UPSTREAM=http://api:8080 \
+            -v "$PWD/infra/staging/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro" \
+            "$image" nginx -t
+
   restore-rehearsal:
     name: Restore and restart rehearsal
     runs-on: ubuntu-latest

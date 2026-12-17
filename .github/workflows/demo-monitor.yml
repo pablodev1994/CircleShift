@@ -1,0 +1,37 @@
+name: Demo monitor
+
+# Outside-in smoke check of the public demo (docs/operations/public-demo.md).
+# Configure repository variables DEMO_URL (and optionally DEMO_EXPECT_VERSION)
+# and the secret DEMO_SMOKE_PASSWORD; without DEMO_URL the job is skipped.
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-monitor
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Public demo smoke check
+    if: ${{ vars.DEMO_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Smoke check
+        env:
+          DEMO_URL: ${{ vars.DEMO_URL }}
+          DEMO_EXPECT_VERSION: ${{ vars.DEMO_EXPECT_VERSION }}
+          DEMO_SMOKE_PASSWORD: ${{ secrets.DEMO_SMOKE_PASSWORD }}
+        run: |
+          args=("$DEMO_URL" --check-redirect)
+          if [ -n "$DEMO_EXPECT_VERSION" ]; then args+=(--expect-version "$DEMO_EXPECT_VERSION"); fi
+          python3 -I scripts/demo_smoke.py "${args[@]}"

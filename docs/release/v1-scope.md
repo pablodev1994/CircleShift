@@ -31,7 +31,7 @@ Status: **met** (behaviour built and covered by the cited tests/docs),
 | A13 | Blocked members never appear in suggestions or reach each other | | met | `services/api/tests/CircleShift.Tests/Api/BlockAuditTests.cs`, `services/api/tests/CircleShift.Tests/Api/MatchFilteringTests.cs` |
 | A14 | Every route answers hostile input without 500s, echoes or internals | | met | `services/api/tests/CircleShift.Tests/Api/InputScanTests.cs`, `docs/security/input-and-dependency-checks.md` |
 | A15 | Restore from backup without a second settlement | | met | `scripts/restore_rehearsal.py`, `docs/operations/backup-and-restore.md` |
-| A16 | Deterministic demo scenario that can be reset | Reset is a CLI command; no hosted demo yet | partial | `services/api/src/CircleShift.Infrastructure/Seeding/DemoReset.cs`, `services/api/tests/CircleShift.Tests/Seeding/DemoResetTests.cs`, `docs/product/demo-profiles.md` |
+| A16 | Deterministic demo scenario that can be reset | HTTPS demo setup, nightly reset and outside-in smoke check rehearsed locally; no hosted instance yet | partial | `services/api/src/CircleShift.Infrastructure/Seeding/DemoReset.cs`, `services/api/tests/CircleShift.Tests/Seeding/DemoResetTests.cs`, `services/api/tests/CircleShift.Tests/Deployment/PublicDemoChecksTests.cs`, `scripts/demo_smoke.py`, `docs/operations/public-demo.md` |
 <!-- acceptance:end -->
 
 ## Frozen API
@@ -147,7 +147,10 @@ one of the fixed demo members. The migration history is kept. Exit 0 done,
 
 - One API instance only: SignalR has no backplane yet.
 - No hosted staging or public demo has been applied (no cloud account); the
-  Compose `staging` profile and `docs/operations/staging.md` describe it.
+  Compose `staging` profile, `compose.demo.yaml`, `docs/operations/staging.md`
+  and `docs/operations/public-demo.md` describe them, and the HTTPS chain
+  (TLS edge → web → API, SignalR over WebSockets and long polling) was
+  rehearsed locally with `scripts/demo_smoke.py`.
 - Embeddings default to the deterministic mock model; a hosted model needs
   `Embeddings:*` settings and has a per-day quota.
 - Account suspension, muting and disputes are not built.

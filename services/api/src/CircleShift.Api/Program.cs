@@ -1,4 +1,5 @@
 using CircleShift.Api.Authorization;
+using CircleShift.Api.Deployment;
 using CircleShift.Api.Errors;
 using CircleShift.Api.Health;
 using CircleShift.Api.Http;
@@ -95,6 +96,24 @@ if (trustedProxyHops > 0)
 
 var app = builder.Build();
 
+// A public demo refuses every command (serve included) while its settings
+// would be unsafe on the internet. Codes only; see docs/operations/public-demo.md.
+var publicDemo = PublicDemoChecks.IsEnabled(Environment.GetEnvironmentVariable(PublicDemoChecks.EnvironmentVariable));
+var publicDemoProblems = PublicDemoChecks.Problems(
+    app.Configuration,
+    app.Environment.IsDevelopment(),
+    Environment.GetEnvironmentVariable(PublicDemoChecks.EnvironmentVariable),
+    Environment.GetEnvironmentVariable(PublicDemoChecks.DemoPasswordVariable));
+if (publicDemoProblems.Count > 0)
+{
+    foreach (var problem in publicDemoProblems)
+    {
+        Console.Error.WriteLine($"public_demo: {problem}");
+    }
+
+    return 1;
+}
+
 // `dotnet CircleShift.Api.dll migrate` applies pending EF Core migrations and
 // exits (the staging release step; the API never migrates on start-up).
 if (args is ["migrate"])
@@ -108,14 +127,15 @@ if (args is ["migrate"])
 }
 
 // `dotnet run -- seed [--demo-members]` loads the canonical skill catalog
-// (and, in Development only, the fictional demo members with their persona
-// roles; sign-in accounts too when CIRCLESHIFT_DEMO_PASSWORD is set), then exits.
+// (and, in Development or on the public demo only, the fictional demo members
+// with their persona roles; sign-in accounts too when CIRCLESHIFT_DEMO_PASSWORD
+// is set), then exits.
 if (args is ["seed", .. var seedOptions])
 {
     var includeDemoMembers = seedOptions.Contains("--demo-members");
-    if (includeDemoMembers && !app.Environment.IsDevelopment())
+    if (includeDemoMembers && !app.Environment.IsDevelopment() && !publicDemo)
     {
-        Console.Error.WriteLine("Demo members are only seeded in the Development environment.");
+        Console.Error.WriteLine("Demo members are only seeded in Development or with CIRCLESHIFT_PUBLIC_DEMO=true.");
         return 1;
     }
 
@@ -150,7 +170,6 @@ if (args is ["seed", .. var seedOptions])
 // that is checked before anything is deleted. Exit 0 done, 1 refused.
 if (args is ["reset-demo", .. var resetOptions])
 {
-    var publicDemo = string.Equals(Environment.GetEnvironmentVariable("CIRCLESHIFT_PUBLIC_DEMO"), "true", StringComparison.OrdinalIgnoreCase);
     if (!app.Environment.IsDevelopment() && !publicDemo)
     {
         Console.Error.WriteLine("reset-demo runs only in Development or with CIRCLESHIFT_PUBLIC_DEMO=true.");

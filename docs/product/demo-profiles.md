@@ -12,8 +12,10 @@ without touching personal data. Everything here is fictional.
 - **No precise location.** Only an IANA time zone. In-person preferences,
   when they arrive, use a coarse area, never an address.
 - **No money.** Profiles trade simulated time credits only.
-- **Development only.** Demo members are refused outside the `Development`
-  environment. The skill catalog is seeded everywhere.
+- **Development or the public demo only.** Demo members are refused outside
+  the `Development` environment unless `CIRCLESHIFT_PUBLIC_DEMO=true` (see
+  [public demo](../operations/public-demo.md)). The skill catalog is seeded
+  everywhere.
 
 ## Demo members
 

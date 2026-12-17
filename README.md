@@ -100,6 +100,7 @@ flowchart LR
 - [Role matrix](docs/security/role-matrix.md): permissions per role and access per endpoint, checked by a test
 - [Real-time delivery guarantees](docs/realtime/delivery-guarantees.md): what messaging promises, the hub contract and the client rules, checked by a test
 - [Staging deployment](docs/operations/staging.md): container images, configuration, release steps and the exchange walkthrough
+- [Public HTTPS demo](docs/operations/public-demo.md): TLS edge, enforced demo settings, nightly reset and the outside-in smoke check (SignalR through the proxies)
 - [Observability and block enforcement](docs/operations/observability.md): metrics, traces and log rules; where a block stops each action
 - [Circle events and community metrics](docs/circles/events-and-metrics.md): seat rules, the circle pages and what each dashboard figure means, checked by a test
 - [Backup, restore and restart rehearsal](docs/operations/backup-and-restore.md): dumping, restoring into a new database, the ledger checks and the rehearsal script
