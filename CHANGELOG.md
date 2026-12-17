@@ -5,6 +5,12 @@ Each entry is one branch merged with `--no-ff`, followed by the commits it broug
 
 ## 1.0.0-rc.1
 
+- **test/security-observability-and-release** (2026-12-17, aef2d90)
+  - test(ops): audit block checks and add metrics, logs and traces
+  - test(ops): run security and concurrency checks and rehearse restore
+  - feat(release): finalize acceptance matrix, demo reset and changelog
+  - chore(release): ship HTTPS demo and verify SignalR reverse proxy
+
 - **feat/safety-moderation-and-circles** (2026-12-15, 69fb96e)
   - feat(moderation): add reports, moderation cases, appeals and moderator queue
   - test(moderation): cover prompt injection, false-positive override and report abuse
